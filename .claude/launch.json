@@ -23,7 +23,10 @@
       ],
       "env": {
         "PORT": "4000",
-        "FLIGHT_PROVIDER": "demo"
+        "FLIGHT_PROVIDER": "demo",
+        "PAYMENT_PROVIDER": "demo",
+        "API_BASE_URL": "http://localhost:4000",
+        "WEB_BASE_URL": "http://localhost:3000"
       },
       "port": 4000
     },

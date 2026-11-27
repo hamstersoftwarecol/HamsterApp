@@ -26,6 +26,7 @@ const offer: NormalizedFlightOffer = {
   totalAmountMinor: 18940,
   currency: 'USD',
   passengerCount: 1,
+  passengers: [{ id: 'pas_1', type: 'adult' }],
   conditions: { refundBeforeDeparture: null, changeBeforeDeparture: null },
   expiresAt: '2026-11-27T03:30:00Z',
   priceObservedAt: '2026-11-27T03:00:00Z',
@@ -53,7 +54,7 @@ const buildService = (
   configValues?: Record<string, string>,
   getOffer: FlightProvider['getOffer'] = async () => null,
 ) => {
-  const provider: FlightProvider = { id: 'duffel', search: vi.fn(search), getOffer: vi.fn(getOffer) };
+  const provider: FlightProvider = { id: 'duffel', search: vi.fn(search), getOffer: vi.fn(getOffer), createOrder: vi.fn() };
   const { cache, ttls } = memoryCache();
   const service = new FlightsService(provider, cache, passthroughResilience, config(configValues));
   return { service, provider, ttls };
@@ -113,15 +114,16 @@ describe('FlightsService', () => {
 });
 
 describe('FlightsService.getOffer (HU-300)', () => {
-  it('devuelve la oferta con el desglose y el cargo de servicio configurado', async () => {
-    const { service } = buildService(async () => [], { SERVICE_FEE_MINOR: '1500' }, async () => offer);
+  it('cotiza la oferta en pesos con la tasa, el margen y el cargo configurados (TE-25)', async () => {
+    const env = { FX_RATES_TO_COP: 'USD:4000', FX_MARGIN_PERCENT: '0', SERVICE_FEE_COP: '20000' };
+    const { service } = buildService(async () => [], env, async () => offer);
     const detail = await service.getOffer('off_1');
-    expect(detail.pricing).toEqual({ offerTotalMinor: 18940, serviceFeeMinor: 1500, totalMinor: 20440, currency: 'USD' });
+    expect(detail.pricing).toMatchObject({ offerTotalMinor: 18940, offerCurrency: 'USD', airfareMinor: 75_760_000, serviceFeeMinor: 2_000_000, totalMinor: 77_760_000, currency: 'COP' });
   });
 
-  it('sin cargo configurado, el total es el de la aerolínea', async () => {
-    const { service } = buildService(async () => [], {}, async () => offer);
-    expect((await service.getOffer('off_1')).pricing.totalMinor).toBe(18940);
+  it('responde 503 si no hay tasa para la moneda de la oferta', async () => {
+    const { service } = buildService(async () => [], { FX_RATES_TO_COP: 'EUR:4400' }, async () => offer);
+    await expect(service.getOffer('off_1')).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
 
   it('responde 410 si la oferta venció', async () => {

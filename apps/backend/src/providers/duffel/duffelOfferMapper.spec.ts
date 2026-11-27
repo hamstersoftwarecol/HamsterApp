@@ -11,7 +11,7 @@ const bogMdeOffer: DuffelOfferInput = {
   total_currency: 'USD',
   expires_at: '2026-11-27T03:30:00Z',
   owner: { iata_code: 'AV', name: 'Avianca', logo_symbol_url: 'https://assets.duffel.com/img/airlines/AV.svg' },
-  passengers: [{}],
+  passengers: [{ id: 'pas_adulto', type: 'adult', age: null }],
   conditions: {
     refund_before_departure: { allowed: false, penalty_amount: null, penalty_currency: null },
     change_before_departure: { allowed: true, penalty_amount: '45.00', penalty_currency: 'USD' },
@@ -75,6 +75,7 @@ describe('mapDuffelOffer', () => {
       totalAmountMinor: 18940,
       currency: 'USD',
       passengerCount: 1,
+      passengers: [{ id: 'pas_adulto', type: 'adult' }],
       expiresAt: '2026-11-27T03:30:00Z',
       priceObservedAt: '2026-11-27T03:00:00Z',
       conditions: {

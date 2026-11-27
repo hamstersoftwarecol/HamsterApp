@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { NormalizedFlightOffer, NormalizedSegment } from '../providers/duffel/duffelOfferMapper.js';
+import type { CreateProviderOrderInput } from '../providers/duffel/duffelOrderRequest.js';
 import type { FlightProvider } from './flight-provider.js';
 import type { FlightSearchRequest } from './flight-search.schema.js';
 
@@ -114,6 +115,11 @@ export const buildDemoOffers = (query: FlightSearchRequest, now = new Date()): N
       totalAmountMinor: Math.round(perPassengerUsd * fare.priceFactor * passengerCount * 100),
       currency: 'USD',
       passengerCount,
+      passengers: [
+        ...Array.from({ length: query.passengers.adults }, () => 'adult' as const),
+        ...Array.from({ length: query.passengers.children }, () => 'child' as const),
+        ...Array.from({ length: query.passengers.infants }, () => 'infant' as const),
+      ].map((type, index) => ({ id: `demo_pas_${index + 1}`, type })),
       expiresAt: new Date(now.getTime() + 30 * 60_000).toISOString(),
       priceObservedAt: now.toISOString(),
       conditions: { refundBeforeDeparture: fare.refund, changeBeforeDeparture: fare.change },
@@ -141,5 +147,12 @@ export class DemoFlightProvider implements FlightProvider {
     const offer = this.issued.get(offerId);
     if (!offer || Date.parse(offer.expiresAt) <= Date.now()) return null;
     return { ...offer, priceObservedAt: new Date().toISOString() };
+  }
+
+  /** Reserva ficticia: el código empieza por DEMO para que nadie lo confunda con uno real. */
+  async createOrder(input: CreateProviderOrderInput) {
+    const random = seededRandom(input.reference);
+    const code = Array.from({ length: 2 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(random() * 32)]).join('');
+    return { providerOrderId: `demo_ord_${input.reference}`, bookingReference: `DEMO${code}` };
   }
 }

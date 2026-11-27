@@ -24,6 +24,7 @@ const offer = (id: string, price: number, carrier: string, name: string, segment
   totalAmountMinor: price,
   currency: 'USD',
   passengerCount: 1,
+  passengers: [{ id: 'pas_1', type: 'adult' as const }],
   conditions: { refundBeforeDeparture: null, changeBeforeDeparture: null },
   expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
   priceObservedAt: new Date().toISOString(),

@@ -19,3 +19,8 @@ export type { OfferDetailState } from './hooks/useOfferDetail'
 /** Ruta del checkout de una oferta, con el precio que vio el viajero para detectar cambios (HU-030, HU-300). */
 export const checkoutPath = (offerId: string, seenTotalMinor: number, searchParams: string) =>
   `/checkout?${new URLSearchParams({ oferta: offerId, visto: String(seenTotalMinor), busqueda: searchParams }).toString()}`
+
+export { TERMS_VERSION, buildCreateOrderBody, describeOrderStatus, isOrderPending, orderResultPath } from './orders'
+export type { OrderStatusCopy } from './orders'
+export { useOrderStatus, usePlaceOrder } from './hooks/useOrder'
+export type { OrderState } from './hooks/useOrder'

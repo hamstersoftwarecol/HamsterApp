@@ -5,8 +5,10 @@ import { createObserveModule } from '@nestjs/observe';
 import { ResilienceModule } from '@nestjs/resilience';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { DatabaseModule } from './database/database.module.js';
 import { FlightsModule } from './flights/flights.module.js';
 import { DUFFEL_RESILIENCE_PRESET } from './flights/flights.service.js';
+import { OrdersModule } from './orders/orders.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -32,7 +34,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'backend',
     }),
+    DatabaseModule,
     FlightsModule,
+    OrdersModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -68,20 +68,29 @@ export const flightOfferSchema = z.object({
   totalAmountMinor: z.int().describe('Total de la oferta en unidades menores (centavos) de `currency`, impuestos incluidos.'),
   currency: z.string(),
   passengerCount: z.int().describe('Pasajeros que cubre el total.'),
+  passengers: z.array(z.object({ id: z.string(), type: z.enum(['adult', 'child', 'infant']) })),
   expiresAt: z.string(),
   priceObservedAt: z.string(),
   conditions: z.object({ refundBeforeDeparture: fareConditionSchema, changeBeforeDeparture: fareConditionSchema }),
   itineraries: z.array(itinerarySchema),
 });
 
+export type FlightOffer = z.infer<typeof flightOfferSchema>;
+
 export const offerDetailResponseSchema = z.object({
   offer: flightOfferSchema,
-  pricing: z.object({
-    offerTotalMinor: z.int().describe('Lo que cobra la aerolínea, impuestos incluidos.'),
-    serviceFeeMinor: z.int().describe('Cargo de servicio de HamsterApp.'),
-    totalMinor: z.int(),
-    currency: z.string(),
-  }),
+  pricing: z
+    .object({
+      offerTotalMinor: z.int().describe('Lo que cobra la aerolínea, impuestos incluidos, en su moneda.'),
+      offerCurrency: z.string(),
+      fxRate: z.number().describe('Pesos por unidad de la moneda de la oferta.'),
+      fxMarginPercent: z.number(),
+      airfareMinor: z.int().describe('Tiquete en centavos de peso, con margen cambiario.'),
+      serviceFeeMinor: z.int().describe('Cargo de servicio de HamsterApp en centavos de peso.'),
+      totalMinor: z.int().describe('Lo que se cobra con Wompi, en centavos de peso.'),
+      currency: z.literal('COP'),
+    })
+    .describe('Cotización en pesos (TE-25).'),
   checkedAt: z.string().describe('Cuándo se confirmó el precio con el proveedor (HU-300).'),
 });
 

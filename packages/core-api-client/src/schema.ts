@@ -54,6 +54,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Crea la orden con el precio en pesos y devuelve la URL de pago (TE-22). */
+        post: operations["OrdersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{reference}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estado de la orden; con transactionId concilia el pago con Wompi (HU-305). */
+        get: operations["OrdersController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/payments/wompi/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recibe los eventos de Wompi y verifica su checksum. */
+        post: operations["PaymentEventsController_wompiEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -133,6 +184,11 @@ export interface operations {
                             currency: string;
                             /** @description Pasajeros que cubre el total. */
                             passengerCount: number;
+                            passengers: {
+                                id: string;
+                                /** @enum {string} */
+                                type: "adult" | "child" | "infant";
+                            }[];
                             expiresAt: string;
                             priceObservedAt: string;
                             conditions: {
@@ -230,6 +286,152 @@ export interface operations {
                             currency: string;
                             /** @description Pasajeros que cubre el total. */
                             passengerCount: number;
+                            passengers: {
+                                id: string;
+                                /** @enum {string} */
+                                type: "adult" | "child" | "infant";
+                            }[];
+                            expiresAt: string;
+                            priceObservedAt: string;
+                            conditions: {
+                                /** @description null si la aerolínea no informa la condición. */
+                                refundBeforeDeparture: {
+                                    allowed: boolean;
+                                    penaltyMinor: number | null;
+                                    penaltyCurrency: string | null;
+                                } | null;
+                                /** @description null si la aerolínea no informa la condición. */
+                                changeBeforeDeparture: {
+                                    allowed: boolean;
+                                    penaltyMinor: number | null;
+                                    penaltyCurrency: string | null;
+                                } | null;
+                            };
+                            itineraries: {
+                                durationMinutes: number | null;
+                                /** @description Nombre comercial de la tarifa (p. ej. Basic, Classic, Flex). */
+                                fareBrandName: string | null;
+                                /** @description Equipaje incluido por pasajero. */
+                                baggage: {
+                                    carryOn: number | null;
+                                    checked: number | null;
+                                };
+                                segments: {
+                                    marketingCarrier: string;
+                                    marketingCarrierName: string;
+                                    operatingCarrierName: string;
+                                    flightNumber: string;
+                                    origin: string;
+                                    destination: string;
+                                    /** @description Hora local del aeropuerto, ISO 8601 sin zona. */
+                                    departureAt: string;
+                                    arrivalAt: string;
+                                    durationMinutes: number | null;
+                                    aircraftName: string | null;
+                                }[];
+                            }[];
+                        };
+                        /** @description Cotización en pesos (TE-25). */
+                        pricing: {
+                            /** @description Lo que cobra la aerolínea, impuestos incluidos, en su moneda. */
+                            offerTotalMinor: number;
+                            offerCurrency: string;
+                            /** @description Pesos por unidad de la moneda de la oferta. */
+                            fxRate: number;
+                            fxMarginPercent: number;
+                            /** @description Tiquete en centavos de peso, con margen cambiario. */
+                            airfareMinor: number;
+                            /** @description Cargo de servicio de HamsterApp en centavos de peso. */
+                            serviceFeeMinor: number;
+                            /** @description Lo que se cobra con Wompi, en centavos de peso. */
+                            totalMinor: number;
+                            /** @enum {string} */
+                            currency: "COP";
+                        };
+                        /** @description Cuándo se confirmó el precio con el proveedor (HU-300). */
+                        checkedAt: string;
+                    };
+                };
+            };
+            /** @description La oferta venció o ya no existe. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Proveedor no configurado, con fallas o circuito abierto. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    offerId: string;
+                    passengers: {
+                        /** @enum {string} */
+                        type: "adult" | "child" | "infant";
+                        givenName: string;
+                        familyName: string;
+                        bornOn: string;
+                        /** @enum {string} */
+                        gender: "f" | "m";
+                        documentNumber?: string | null;
+                    }[];
+                    contact: {
+                        /** Format: email */
+                        email: string;
+                        phone: string;
+                    };
+                    termsVersion: string;
+                    /** @enum {boolean} */
+                    acceptedTerms: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Orden esperando pago. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        reference: string;
+                        /** @enum {string} */
+                        status: "awaiting_payment" | "payment_failed" | "payment_approved" | "issuing" | "issued" | "issue_failed_refund_pending" | "expired";
+                        offer: {
+                            id: string;
+                            /**
+                             * @description 'demo' son datos de demostración, no precios reales.
+                             * @enum {string}
+                             */
+                            providerId: "duffel" | "demo";
+                            ownerAirline: string;
+                            ownerAirlineName: string;
+                            ownerLogoUrl: string | null;
+                            /** @description Total de la oferta en unidades menores (centavos) de `currency`, impuestos incluidos. */
+                            totalAmountMinor: number;
+                            currency: string;
+                            /** @description Pasajeros que cubre el total. */
+                            passengerCount: number;
+                            passengers: {
+                                id: string;
+                                /** @enum {string} */
+                                type: "adult" | "child" | "infant";
+                            }[];
                             expiresAt: string;
                             priceObservedAt: string;
                             conditions: {
@@ -271,27 +473,176 @@ export interface operations {
                             }[];
                         };
                         pricing: {
-                            /** @description Lo que cobra la aerolínea, impuestos incluidos. */
-                            offerTotalMinor: number;
-                            /** @description Cargo de servicio de HamsterApp. */
+                            airfareMinor: number;
                             serviceFeeMinor: number;
                             totalMinor: number;
-                            currency: string;
+                            /** @enum {string} */
+                            currency: "COP";
                         };
-                        /** @description Cuándo se confirmó el precio con el proveedor (HU-300). */
-                        checkedAt: string;
+                        passengers: {
+                            /** @enum {string} */
+                            type: "adult" | "child" | "infant";
+                            fullName: string;
+                        }[];
+                        contactEmail: string;
+                        offerExpiresAt: string;
+                        checkoutUrl: string | null;
+                        paymentMethod: string | null;
+                        bookingReference: string | null;
+                        isDemo: boolean;
                     };
                 };
             };
-            /** @description La oferta venció o ya no existe. */
+            /** @description La oferta venció. */
             410: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Proveedor no configurado, con fallas o circuito abierto. */
-            503: {
+            /** @description Los pasajeros no coinciden con la oferta. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_get: {
+        parameters: {
+            query?: {
+                /** @description Id que Wompi agrega a la URL de regreso. */
+                transactionId?: string;
+            };
+            header?: never;
+            path: {
+                reference: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Orden. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        reference: string;
+                        /** @enum {string} */
+                        status: "awaiting_payment" | "payment_failed" | "payment_approved" | "issuing" | "issued" | "issue_failed_refund_pending" | "expired";
+                        offer: {
+                            id: string;
+                            /**
+                             * @description 'demo' son datos de demostración, no precios reales.
+                             * @enum {string}
+                             */
+                            providerId: "duffel" | "demo";
+                            ownerAirline: string;
+                            ownerAirlineName: string;
+                            ownerLogoUrl: string | null;
+                            /** @description Total de la oferta en unidades menores (centavos) de `currency`, impuestos incluidos. */
+                            totalAmountMinor: number;
+                            currency: string;
+                            /** @description Pasajeros que cubre el total. */
+                            passengerCount: number;
+                            passengers: {
+                                id: string;
+                                /** @enum {string} */
+                                type: "adult" | "child" | "infant";
+                            }[];
+                            expiresAt: string;
+                            priceObservedAt: string;
+                            conditions: {
+                                /** @description null si la aerolínea no informa la condición. */
+                                refundBeforeDeparture: {
+                                    allowed: boolean;
+                                    penaltyMinor: number | null;
+                                    penaltyCurrency: string | null;
+                                } | null;
+                                /** @description null si la aerolínea no informa la condición. */
+                                changeBeforeDeparture: {
+                                    allowed: boolean;
+                                    penaltyMinor: number | null;
+                                    penaltyCurrency: string | null;
+                                } | null;
+                            };
+                            itineraries: {
+                                durationMinutes: number | null;
+                                /** @description Nombre comercial de la tarifa (p. ej. Basic, Classic, Flex). */
+                                fareBrandName: string | null;
+                                /** @description Equipaje incluido por pasajero. */
+                                baggage: {
+                                    carryOn: number | null;
+                                    checked: number | null;
+                                };
+                                segments: {
+                                    marketingCarrier: string;
+                                    marketingCarrierName: string;
+                                    operatingCarrierName: string;
+                                    flightNumber: string;
+                                    origin: string;
+                                    destination: string;
+                                    /** @description Hora local del aeropuerto, ISO 8601 sin zona. */
+                                    departureAt: string;
+                                    arrivalAt: string;
+                                    durationMinutes: number | null;
+                                    aircraftName: string | null;
+                                }[];
+                            }[];
+                        };
+                        pricing: {
+                            airfareMinor: number;
+                            serviceFeeMinor: number;
+                            totalMinor: number;
+                            /** @enum {string} */
+                            currency: "COP";
+                        };
+                        passengers: {
+                            /** @enum {string} */
+                            type: "adult" | "child" | "infant";
+                            fullName: string;
+                        }[];
+                        contactEmail: string;
+                        offerExpiresAt: string;
+                        checkoutUrl: string | null;
+                        paymentMethod: string | null;
+                        bookingReference: string | null;
+                        isDemo: boolean;
+                    };
+                };
+            };
+            /** @description No existe. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PaymentEventsController_wompiEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                "x-event-checksum": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Evento procesado o ignorado. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Checksum inválido. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
