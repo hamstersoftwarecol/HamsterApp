@@ -40,4 +40,10 @@ describe('createHamsterApiClient', () => {
       'legs: Solo ida necesita 1 tramo. cabin: inválida',
     )
   })
+
+  it('consulta una oferta por id y reporta 410 si venció', async () => {
+    const fetchMock = respond(410, { message: 'Esta oferta ya no está disponible.', statusCode: 410 })
+    await expect(createHamsterApiClient('http://api.test').getOffer('off_123')).rejects.toMatchObject(new ApiError(410, 'Esta oferta ya no está disponible.'))
+    expect((fetchMock.mock.calls[0]?.[0] as Request).url).toBe('http://api.test/v1/offers/off_123')
+  })
 })

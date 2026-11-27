@@ -4,8 +4,10 @@ import type { FlightSearchBody } from "@hamsterapp/core-api-client";
 import {
   NO_FILTERS,
   RESULTS_MESSAGES,
+  activeFilterCount,
   applyFilters,
   buildFacets,
+  groupFareOptions,
   hasActiveFilters,
   isExpired,
   isStale,
@@ -15,7 +17,9 @@ import {
   type ResultFilters,
   type SortMode,
 } from "@hamsterapp/feature-flight-results";
+import { checkoutPath } from "@hamsterapp/feature-checkout";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { FiltersPanel } from "./components/FiltersPanel";
 import { OfferCard } from "./components/OfferCard";
@@ -31,8 +35,9 @@ const Notice = ({ tone = "info", title, children }: { tone?: "info" | "warning";
   </div>
 );
 
-/** Resultados de vuelos: HU-020, HU-021, HU-022, HU-023, HU-024, HU-028, HU-031 y HU-032. */
-export const FlightResults = ({ query }: { query: FlightSearchBody }) => {
+/** Resultados de vuelos: HU-020 a HU-026, HU-028 a HU-032. */
+export const FlightResults = ({ query, searchParams }: { query: FlightSearchBody; searchParams: string }) => {
+  const router = useRouter();
   const { state, retry } = useFlightSearch(apiClient, query);
   const [sortMode, setSortMode] = useState<SortMode>("best");
   const [filters, setFilters] = useState<ResultFilters>(NO_FILTERS);
@@ -42,6 +47,8 @@ export const FlightResults = ({ query }: { query: FlightSearchBody }) => {
   const offers = useMemo(() => (state.status === "success" ? state.data.offers : []), [state]);
   const facets = useMemo(() => buildFacets(offers), [offers]);
   const visible = useMemo(() => sortOffers(applyFilters(offers, filters), sortMode), [offers, filters, sortMode]);
+  const groups = useMemo(() => groupFareOptions(visible), [visible]);
+  const totalFlights = useMemo(() => groupFareOptions(offers).length, [offers]);
 
   if (state.status === "loading") return <ResultsSkeleton />;
 
@@ -92,7 +99,7 @@ export const FlightResults = ({ query }: { query: FlightSearchBody }) => {
           <SortTabs offers={applyFilters(offers, filters)} value={sortMode} onChange={setSortMode} />
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-ink-secondary" aria-live="polite">
-              {RESULTS_MESSAGES.resultsCount(visible.length, offers.length)}
+              {RESULTS_MESSAGES.resultsCount(groups.length, totalFlights)}
             </p>
             <button
               type="button"
@@ -100,12 +107,12 @@ export const FlightResults = ({ query }: { query: FlightSearchBody }) => {
               onClick={() => setShowFilters((open) => !open)}
               className="rounded-md border border-line bg-surface-000 px-3 py-1.5 text-sm font-semibold lg:hidden"
             >
-              Filtros{hasActiveFilters(filters) ? ` (${filters.stops.length + filters.airlines.length})` : ""}
+              Filtros{hasActiveFilters(filters) ? ` (${activeFilterCount(filters)})` : ""}
             </button>
           </div>
           {showFilters && <div className="rounded-lg border border-line bg-surface-000 p-4 lg:hidden">{filtersPanel}</div>}
 
-          {visible.length === 0 ? (
+          {groups.length === 0 ? (
             <Notice title={RESULTS_MESSAGES.emptyFiltersTitle}>
               <button type="button" onClick={() => setFilters(NO_FILTERS)} className="font-semibold text-brand hover:underline">
                 {RESULTS_MESSAGES.clearFilters}
@@ -113,9 +120,13 @@ export const FlightResults = ({ query }: { query: FlightSearchBody }) => {
             </Notice>
           ) : (
             <ul className="space-y-3">
-              {visible.map((offer) => (
-                <li key={offer.id}>
-                  <OfferCard offer={offer} expired={isExpired(offer, now)} />
+              {groups.map((group) => (
+                <li key={group.key}>
+                  <OfferCard
+                    group={group}
+                    expired={isExpired(group.lead, now)}
+                    onChoose={(offer) => router.push(checkoutPath(offer.id, offer.totalAmountMinor, searchParams))}
+                  />
                 </li>
               ))}
             </ul>

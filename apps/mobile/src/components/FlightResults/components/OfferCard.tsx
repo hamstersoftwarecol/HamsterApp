@@ -9,6 +9,8 @@ import {
   itineraryDuration,
   layoversOf,
   stopsOf,
+  describeFare,
+  type FlightGroup,
   type FlightOffer,
   type Itinerary,
 } from '@hamsterapp/feature-flight-results'
@@ -87,10 +89,44 @@ const ItineraryDetail = ({ itinerary, label, theme }: { itinerary: Itinerary; la
   )
 }
 
-/** Resultado de vuelo (HU-020) con detalle desplegable (HU-028). */
-export const OfferCard = memo(({ offer, expired }: { offer: FlightOffer; expired: boolean }) => {
+const FEATURE_ICON = { yes: '✓', partial: '◐', no: '✕', unknown: '?' } as const
+
+const FareOption = ({ offer, disabled, onChoose, theme }: { offer: FlightOffer; disabled: boolean; onChoose: () => void; theme: ThemeColors }) => {
+  const fare = describeFare(offer)
+  return (
+    <View style={[styles.fare, { borderColor: theme.border }]}>
+      <View style={styles.fareHeader}>
+        <Text style={[styles.detailTitle, { color: theme.ink }]}>{fare.name}</Text>
+        <Text style={[styles.farePrice, { color: theme.ink }]}>{formatOfferPrice(offer)}</Text>
+      </View>
+      {fare.features.map((feature) => (
+        <Text key={feature.label} style={[styles.small, { color: theme.inkSecondary }]}>
+          <Text style={{ color: feature.tone === 'yes' ? theme.brand : feature.tone === 'no' ? theme.dangerInk : theme.inkSecondary }}>
+            {FEATURE_ICON[feature.tone]}{' '}
+          </Text>
+          {feature.label}
+        </Text>
+      ))}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Elegir tarifa ${fare.name} por ${formatOfferPrice(offer)}`}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={onChoose}
+        style={[styles.choose, { backgroundColor: theme.brand, opacity: disabled ? 0.4 : 1 }]}
+      >
+        <Text style={[styles.toggleLabel, { color: theme.brandOn }]}>{RESULTS_MESSAGES.chooseFare}</Text>
+      </Pressable>
+    </View>
+  )
+}
+
+/** Vuelo (HU-020) con sus tarifas (HU-029), detalle (HU-028) y paso al checkout (HU-030). */
+export const OfferCard = memo(({ group, expired, onChoose }: { group: FlightGroup; expired: boolean; onChoose: (offer: FlightOffer) => void }) => {
   const theme = useThemeColors()
   const [isOpen, setIsOpen] = useState(false)
+  const offer = group.lead
+  const cheapest = group.options[0] ?? offer
   const labels = offer.itineraries.length > 1 ? ['Ida', 'Vuelta'] : ['Ida']
 
   return (
@@ -101,7 +137,8 @@ export const OfferCard = memo(({ offer, expired }: { offer: FlightOffer; expired
           {offer.ownerAirlineName}
         </Text>
         <View style={styles.alignEnd}>
-          <Text style={[styles.price, { color: theme.ink }]}>{formatOfferPrice(offer)}</Text>
+          {group.options.length > 1 ? <Text style={[styles.tiny, { color: theme.inkSecondary }]}>desde</Text> : null}
+          <Text style={[styles.price, { color: theme.ink }]}>{formatOfferPrice(cheapest)}</Text>
           <Text style={[styles.tiny, { color: theme.inkSecondary }]}>{RESULTS_MESSAGES.totalLabel(offer.passengerCount)}</Text>
         </View>
       </View>
@@ -115,13 +152,21 @@ export const OfferCard = memo(({ offer, expired }: { offer: FlightOffer; expired
         onPress={() => setIsOpen((open) => !open)}
         style={[styles.toggle, { borderColor: theme.border }]}
       >
-        <Text style={[styles.toggleLabel, { color: theme.brand }]}>{isOpen ? 'Ocultar detalle' : 'Ver detalle'}</Text>
+        <Text style={[styles.toggleLabel, { color: theme.brand }]}>
+          {isOpen ? 'Ocultar' : `Ver ${RESULTS_MESSAGES.fareOptions(group.options.length)} y detalle`}
+        </Text>
       </Pressable>
-      {isOpen
-        ? offer.itineraries.map((itinerary, index) => (
+      {isOpen ? (
+        <>
+          <Text style={[styles.eyebrow, { color: theme.inkSecondary }]}>ELIGE TU TARIFA</Text>
+          {group.options.map((option) => (
+            <FareOption key={option.id} offer={option} disabled={expired} onChoose={() => onChoose(option)} theme={theme} />
+          ))}
+          {offer.itineraries.map((itinerary, index) => (
             <ItineraryDetail key={index} itinerary={itinerary} label={labels[index] ?? `Tramo ${index + 1}`} theme={theme} />
-          ))
-        : null}
+          ))}
+        </>
+      ) : null}
     </View>
   )
 })
@@ -150,5 +195,9 @@ const styles = StyleSheet.create({
   segment: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 4 },
   segmentRoute: { fontFamily: FONTS.semibold, fontSize: 14 },
   layover: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 8, alignItems: 'center' },
+  fare: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 4 },
+  fareHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  farePrice: { fontFamily: FONTS.extrabold, fontSize: 17, fontVariant: ['tabular-nums'] },
+  choose: { marginTop: 6, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
   chip: { fontFamily: FONTS.semibold, fontSize: 11, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 9999, overflow: 'hidden' },
 })

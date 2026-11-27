@@ -2,10 +2,12 @@ import createClient from 'openapi-fetch'
 import type { paths } from './schema'
 
 type SearchOperation = paths['/v1/flights/search']['post']
+type OfferOperation = paths['/v1/offers/{offerId}']['get']
 
 export type FlightSearchBody = SearchOperation['requestBody']['content']['application/json']
 export type FlightSearchResult = SearchOperation['responses']['200']['content']['application/json']
 export type ApiFlightOffer = FlightSearchResult['offers'][number]
+export type OfferDetail = OfferOperation['responses']['200']['content']['application/json']
 
 /** Error de la API con el mensaje en español que ya devuelve el backend. */
 export class ApiError extends Error {
@@ -34,6 +36,12 @@ export const createHamsterApiClient = (baseUrl: string) => {
   return {
     searchFlights: async (body: FlightSearchBody, signal?: AbortSignal): Promise<FlightSearchResult> => {
       const { data, error, response } = await client.POST('/v1/flights/search', { body, signal })
+      if (!data) throw new ApiError(response.status, messageFrom(error))
+      return data
+    },
+    /** HU-300: precio y disponibilidad actuales. Lanza ApiError 410 si la oferta venció. */
+    getOffer: async (offerId: string, signal?: AbortSignal): Promise<OfferDetail> => {
+      const { data, error, response } = await client.GET('/v1/offers/{offerId}', { params: { path: { offerId } }, signal })
       if (!data) throw new ApiError(response.status, messageFrom(error))
       return data
     },

@@ -23,7 +23,8 @@ packages/
   core-theme/ Tokens del sistema de diseño Hamster Software
   core-api-client/ Cliente tipado generado desde OpenAPI
   feature-flight-search/ Lógica compartida del buscador
-  feature-flight-results/ Lógica compartida de resultados: orden, filtros, formatos y carga
+  feature-flight-results/ Lógica compartida de resultados: orden, filtros, tarifas, formatos y carga
+  feature-checkout/ Lógica compartida del checkout: pasajeros, contacto, contador y cambios de precio
   platform-ui/ Componentes de React Native
 ```
 
@@ -81,6 +82,7 @@ Para desarrollar la interfaz sin token, usa `FLIGHT_PROVIDER=demo`: genera vuelo
 La web y el móvil leen la URL de la API de `NEXT_PUBLIC_API_URL` y `EXPO_PUBLIC_API_URL` (ver los `.env.example`). En un emulador de Android usa `http://10.0.2.2:4000`.
 
 - Búsqueda: `POST /v1/flights/search` (validación con Zod, caché de 10 minutos, tiempo límite y circuit breaker).
+- Revalidar una oferta antes de pagar: `GET /v1/offers/:id` (responde 410 si venció). El cargo de servicio se configura con `SERVICE_FEE_MINOR`.
 - Documentación interactiva: `http://localhost:4000/docs` (solo fuera de producción).
 - Cliente tipado para web y móvil: `packages/core-api-client`. Si cambias la API, regenéralo y commitea el resultado (la CI lo exige):
 

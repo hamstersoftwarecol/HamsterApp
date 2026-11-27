@@ -1,5 +1,5 @@
 import { findPlaceByCode } from "@hamsterapp/core-places";
-import { formatPassengerSummary, formatPlaceLabel, fromSearchParams } from "@hamsterapp/feature-flight-search";
+import { formatPassengerSummary, formatPlaceLabel, fromSearchParams, toSearchParams } from "@hamsterapp/feature-flight-search";
 import { FlightResults } from "@/components/FlightResults";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -54,7 +54,7 @@ const SearchSummary = async ({ searchParams }: Pick<ResultsPageProps, "searchPar
           Modificar búsqueda
         </Link>
       </div>
-      <FlightResults query={{ ...query, tripType: query.tripType }} />
+      <FlightResults query={{ ...query, tripType: query.tripType }} searchParams={toSearchParams(query)} />
     </div>
   );
 };

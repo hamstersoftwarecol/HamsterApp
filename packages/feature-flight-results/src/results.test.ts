@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyFilters, buildFacets, toggleValue } from './filters'
+import { describeFare, groupFareOptions } from './fares'
+import { NO_FILTERS, activeFilterCount, applyFilters, buildFacets, timeWindowOf, toggleValue } from './filters'
 import { formatDuration, formatOfferPrice, formatStops, formatTime, isExpired, isStale } from './format'
 import { arrivalDayOffset, layoversOf, maxStops, sortOffers, sortSummaries, totalDuration, type FlightOffer, type Segment } from './offers'
 
@@ -25,9 +26,10 @@ const offer = (id: string, price: number, airline: string, segments: Segment[], 
   totalAmountMinor: price,
   currency: 'USD',
   passengerCount: 1,
+  conditions: { refundBeforeDeparture: null, changeBeforeDeparture: null },
   expiresAt: '2026-11-27T12:30:00Z',
   priceObservedAt: '2026-11-27T12:00:00Z',
-  itineraries: [{ durationMinutes, segments }],
+  itineraries: [{ durationMinutes, fareBrandName: null, baggage: { carryOn: null, checked: null }, segments }],
 })
 
 // Barato pero lento con escala, caro y rápido directo, y uno equilibrado.
@@ -74,6 +76,8 @@ describe('escalas del detalle (HU-028)', () => {
   it('detecta escala larga, cambio de aeropuerto y conexión nocturna', () => {
     const itinerary = {
       durationMinutes: null,
+      fareBrandName: null,
+      baggage: { carryOn: null, checked: null },
       segments: [
         seg('BOG', 'JFK', '2027-01-08T18:00:00', '2027-01-08T23:30:00'),
         seg('LGA', 'MIA', '2027-01-09T06:00:00', '2027-01-09T09:00:00'),
@@ -91,9 +95,9 @@ describe('escalas del detalle (HU-028)', () => {
 
 describe('filtros (HU-023, HU-024)', () => {
   it('filtra por escalas y por aerolínea', () => {
-    expect(applyFilters(offers, { stops: ['direct'], airlines: [] }).map((o) => o.id).sort()).toEqual(['caro', 'equilibrado'])
-    expect(applyFilters(offers, { stops: [], airlines: ['P5', 'LA'] }).map((o) => o.id).sort()).toEqual(['barato', 'equilibrado'])
-    expect(applyFilters(offers, { stops: ['direct'], airlines: ['P5'] })).toEqual([])
+    expect(applyFilters(offers, { ...NO_FILTERS, stops: ['direct'] }).map((o) => o.id).sort()).toEqual(['caro', 'equilibrado'])
+    expect(applyFilters(offers, { ...NO_FILTERS, airlines: ['P5', 'LA'] }).map((o) => o.id).sort()).toEqual(['barato', 'equilibrado'])
+    expect(applyFilters(offers, { ...NO_FILTERS, stops: ['direct'], airlines: ['P5'] })).toEqual([])
   })
 
   it('calcula opciones con su precio mínimo', () => {
@@ -104,6 +108,8 @@ describe('filtros (HU-023, HU-024)', () => {
       { bucket: 'twoPlus', count: 0, minAmountMinor: null },
     ])
     expect(facets.airlines.map((a) => a.code)).toEqual(['P5', 'LA', 'AV'])
+    expect(facets.price).toEqual({ min: 10_000, max: 30_000 })
+    expect(facets.duration).toEqual({ min: 90, max: 390 })
   })
 
   it('activa y desactiva una opción', () => {
@@ -129,5 +135,64 @@ describe('formatos', () => {
     expect(isStale('2026-11-27T12:10:00Z', now)).toBe(false)
     expect(isExpired({ expiresAt: '2026-11-27T12:19:00Z' }, now)).toBe(true)
     expect(isExpired({ expiresAt: '2026-11-27T12:30:00Z' }, now)).toBe(false)
+  })
+})
+
+describe('filtros de horario, precio y duración (HU-025, HU-026)', () => {
+  it('clasifica la hora en franjas', () => {
+    expect(timeWindowOf('2027-01-08T05:59:00')).toBe('earlyMorning')
+    expect(timeWindowOf('2027-01-08T06:00:00')).toBe('morning')
+    expect(timeWindowOf('2027-01-08T12:30:00')).toBe('afternoon')
+    expect(timeWindowOf('2027-01-08T21:45:00')).toBe('evening')
+  })
+
+  it('filtra por salida en la mañana y llegada antes del mediodía', () => {
+    const morning = { ...NO_FILTERS, times: { ...NO_FILTERS.times, outboundDeparture: ['morning' as const] } }
+    expect(applyFilters(offers, morning).map((o) => o.id).sort()).toEqual(['caro', 'equilibrado'])
+    const arriveAfternoon = { ...NO_FILTERS, times: { ...NO_FILTERS.times, outboundArrival: ['afternoon' as const] } }
+    expect(applyFilters(offers, arriveAfternoon).map((o) => o.id)).toEqual(['barato'])
+  })
+
+  it('filtra por precio y duración máximos', () => {
+    expect(applyFilters(offers, { ...NO_FILTERS, maxPriceMinor: 14_000 }).map((o) => o.id).sort()).toEqual(['barato', 'equilibrado'])
+    expect(applyFilters(offers, { ...NO_FILTERS, maxDurationMinutes: 100 }).map((o) => o.id).sort()).toEqual(['caro', 'equilibrado'])
+  })
+
+  it('cuenta los filtros activos', () => {
+    expect(activeFilterCount(NO_FILTERS)).toBe(0)
+    expect(activeFilterCount({ ...NO_FILTERS, stops: ['direct'], maxPriceMinor: 1, times: { ...NO_FILTERS.times, returnDeparture: ['evening'] } })).toBe(3)
+  })
+})
+
+describe('tarifas del mismo vuelo (HU-029)', () => {
+  const classic = { ...pricyFast, id: 'classic', totalAmountMinor: 36_000 }
+
+  it('agrupa las tarifas del mismo vuelo y respeta el orden recibido', () => {
+    const groups = groupFareOptions([balanced, pricyFast, classic, cheapSlow])
+    expect(groups.map((group) => group.key === groups[0]!.key)).toEqual([true, false, false])
+    expect(groups[1]?.options.map((o) => o.id)).toEqual(['caro', 'classic'])
+    expect(groups.map((group) => group.lead.id)).toEqual(['equilibrado', 'caro', 'barato'])
+  })
+
+  it('describe equipaje y condiciones en palabras de viajero', () => {
+    const fare = describeFare({
+      ...pricyFast,
+      conditions: {
+        refundBeforeDeparture: { allowed: false, penaltyMinor: null, penaltyCurrency: null },
+        changeBeforeDeparture: { allowed: true, penaltyMinor: 4_500, penaltyCurrency: 'USD' },
+      },
+      itineraries: [{ ...pricyFast.itineraries[0]!, fareBrandName: 'Classic', baggage: { carryOn: 1, checked: 1 } }],
+    })
+    expect(fare.name).toBe('Classic')
+    expect(fare.features.map((feature) => feature.label.replace(/\s/g, ' '))).toEqual([
+      '1 equipaje de mano',
+      '1 maleta de bodega',
+      'Cambios con cargo de US$ 45,00',
+      'No reembolsable',
+    ])
+  })
+
+  it('no inventa condiciones que la aerolínea no informa', () => {
+    expect(describeFare(pricyFast).features.every((feature) => feature.tone === 'unknown')).toBe(true)
   })
 })

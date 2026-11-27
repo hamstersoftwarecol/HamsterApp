@@ -11,12 +11,15 @@ export {
   totalDuration,
 } from './offers'
 export type { FlightOffer, Itinerary, Layover, Segment, SortMode, StopsBucket } from './offers'
-export { NO_FILTERS, applyFilters, buildFacets, hasActiveFilters, toggleValue } from './filters'
-export type { AirlineFacet, ResultFilters, StopsFacet } from './filters'
+export { NO_FILTERS, TIME_WINDOWS, activeFilterCount, applyFilters, buildFacets, hasActiveFilters, timeWindowOf, toggleValue } from './filters'
+export type { AirlineFacet, Range, ResultFilters, StopsFacet, TimeFilters, TimeWindow } from './filters'
+export { describeFare, flightSignature, groupFareOptions } from './fares'
+export type { FareFeature, FlightGroup } from './fares'
 export {
   RESULTS_MESSAGES,
   SORT_LABELS,
   STOPS_LABELS,
+  TIME_WINDOW_LABELS,
   cityName,
   formatDuration,
   formatOfferPrice,

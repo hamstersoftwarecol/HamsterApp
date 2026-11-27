@@ -1,4 +1,4 @@
-import { GatewayTimeoutException, ServiceUnavailableException } from '@nestjs/common';
+import { GatewayTimeoutException, GoneException, ServiceUnavailableException } from '@nestjs/common';
 import type { Cache } from '@nestjs/cache-manager';
 import type { ConfigService } from '@nestjs/config';
 import { CircuitOpenError, ResilienceTimeoutError, type ResilienceService } from '@nestjs/resilience';
@@ -26,6 +26,7 @@ const offer: NormalizedFlightOffer = {
   totalAmountMinor: 18940,
   currency: 'USD',
   passengerCount: 1,
+  conditions: { refundBeforeDeparture: null, changeBeforeDeparture: null },
   expiresAt: '2026-11-27T03:30:00Z',
   priceObservedAt: '2026-11-27T03:00:00Z',
   itineraries: [],
@@ -47,8 +48,12 @@ const memoryCache = () => {
 const passthroughResilience = { preset: () => ({ execute: (fn: () => unknown) => Promise.resolve().then(fn) }) } as unknown as ResilienceService;
 const config = (values: Record<string, string> = {}) => ({ get: (key: string) => values[key] }) as unknown as ConfigService;
 
-const buildService = (search: FlightProvider['search'], configValues?: Record<string, string>) => {
-  const provider: FlightProvider = { id: 'duffel', search: vi.fn(search) };
+const buildService = (
+  search: FlightProvider['search'],
+  configValues?: Record<string, string>,
+  getOffer: FlightProvider['getOffer'] = async () => null,
+) => {
+  const provider: FlightProvider = { id: 'duffel', search: vi.fn(search), getOffer: vi.fn(getOffer) };
   const { cache, ttls } = memoryCache();
   const service = new FlightsService(provider, cache, passthroughResilience, config(configValues));
   return { service, provider, ttls };
@@ -104,6 +109,24 @@ describe('FlightsService', () => {
     });
     await expect(service.search(query)).rejects.toBeInstanceOf(ServiceUnavailableException);
     await expect(service.search(query)).resolves.toMatchObject({ meta: { cached: false } });
+  });
+});
+
+describe('FlightsService.getOffer (HU-300)', () => {
+  it('devuelve la oferta con el desglose y el cargo de servicio configurado', async () => {
+    const { service } = buildService(async () => [], { SERVICE_FEE_MINOR: '1500' }, async () => offer);
+    const detail = await service.getOffer('off_1');
+    expect(detail.pricing).toEqual({ offerTotalMinor: 18940, serviceFeeMinor: 1500, totalMinor: 20440, currency: 'USD' });
+  });
+
+  it('sin cargo configurado, el total es el de la aerolínea', async () => {
+    const { service } = buildService(async () => [], {}, async () => offer);
+    expect((await service.getOffer('off_1')).pricing.totalMinor).toBe(18940);
+  });
+
+  it('responde 410 si la oferta venció', async () => {
+    const { service } = buildService(async () => []);
+    await expect(service.getOffer('off_viejo')).rejects.toBeInstanceOf(GoneException);
   });
 });
 

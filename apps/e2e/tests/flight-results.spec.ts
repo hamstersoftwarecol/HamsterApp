@@ -24,9 +24,10 @@ const offer = (id: string, price: number, carrier: string, name: string, segment
   totalAmountMinor: price,
   currency: 'USD',
   passengerCount: 1,
+  conditions: { refundBeforeDeparture: null, changeBeforeDeparture: null },
   expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
   priceObservedAt: new Date().toISOString(),
-  itineraries: [{ durationMinutes: null, segments }],
+  itineraries: [{ durationMinutes: null, fareBrandName: null, baggage: { carryOn: null, checked: null }, segments }],
 })
 
 const OFFERS = [
@@ -72,7 +73,7 @@ test.describe('Resultados de vuelos (HU-020 a HU-024, HU-028, HU-032)', () => {
 
     await filtersRoot.getByRole('checkbox', { name: /Directo/ }).first().uncheck()
     await filtersRoot.getByRole('checkbox', { name: /1 escala/ }).first().check()
-    await page.getByRole('button', { name: 'Ver detalle' }).first().click()
+    await page.getByRole('button', { name: /Ver 1 tarifa y detalle/ }).first().click()
     await expect(page.getByText(/Escala de 5 h en Bogotá/)).toBeVisible()
     await expect(page.getByText('Escala larga')).toBeVisible()
   })

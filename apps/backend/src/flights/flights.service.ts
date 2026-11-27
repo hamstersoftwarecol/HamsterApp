@@ -1,6 +1,7 @@
 import { CACHE_MANAGER, type Cache } from '@nestjs/cache-manager';
 import {
   GatewayTimeoutException,
+  GoneException,
   Inject,
   Injectable,
   Logger,
@@ -9,7 +10,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { CircuitOpenError, ResilienceService, ResilienceTimeoutError, type ResiliencePolicy } from '@nestjs/resilience';
 import { FLIGHT_PROVIDER, ProviderNotConfiguredError, type FlightProvider } from './flight-provider.js';
-import type { FlightSearchRequest, FlightSearchResponse } from './flight-search.schema.js';
+import type { FlightSearchRequest, FlightSearchResponse, OfferDetailResponse } from './flight-search.schema.js';
 
 export const DUFFEL_RESILIENCE_PRESET = 'duffel';
 const DEFAULT_CACHE_TTL_MS = 10 * 60_000;
@@ -31,6 +32,7 @@ export class FlightsService {
   private readonly logger = new Logger(FlightsService.name);
   private readonly policy: ResiliencePolicy;
   private readonly cacheTtlMs: number;
+  private readonly serviceFeeMinor: number;
 
   constructor(
     @Inject(FLIGHT_PROVIDER) private readonly provider: FlightProvider,
@@ -40,6 +42,8 @@ export class FlightsService {
   ) {
     this.policy = resilience.preset(DUFFEL_RESILIENCE_PRESET);
     this.cacheTtlMs = Number(config.get('FLIGHT_SEARCH_CACHE_TTL_MS') ?? DEFAULT_CACHE_TTL_MS);
+    // Cargo de servicio de HamsterApp en unidades menores de la moneda de la oferta. Se reemplaza por HU-220.
+    this.serviceFeeMinor = Math.max(0, Math.round(Number(config.get('SERVICE_FEE_MINOR') ?? 0)) || 0);
   }
 
   async search(query: FlightSearchRequest): Promise<FlightSearchResponse> {
@@ -57,6 +61,29 @@ export class FlightsService {
     this.logger.log(`Búsqueda ${key}: ${offers.length} ofertas en ${latencyMs} ms`);
 
     return { offers, meta: { providerId: this.provider.id, cached: false, searchedAt, latencyMs } };
+  }
+
+  /** HU-300: precio y disponibilidad actuales de una oferta, sin caché. */
+  async getOffer(offerId: string): Promise<OfferDetailResponse> {
+    let offer;
+    try {
+      offer = await this.policy.execute(() => this.provider.getOffer(offerId), { source: 'FlightsService.getOffer' });
+    } catch (error) {
+      throw this.toHttpError(error);
+    }
+    if (!offer) {
+      throw new GoneException('Esta oferta ya no está disponible. Vuelve a los resultados para ver precios actualizados.');
+    }
+    return {
+      offer,
+      pricing: {
+        offerTotalMinor: offer.totalAmountMinor,
+        serviceFeeMinor: this.serviceFeeMinor,
+        totalMinor: offer.totalAmountMinor + this.serviceFeeMinor,
+        currency: offer.currency,
+      },
+      checkedAt: new Date().toISOString(),
+    };
   }
 
   private async searchProvider(query: FlightSearchRequest) {

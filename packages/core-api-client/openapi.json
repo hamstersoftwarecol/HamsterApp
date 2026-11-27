@@ -160,6 +160,68 @@
                           "priceObservedAt": {
                             "type": "string"
                           },
+                          "conditions": {
+                            "type": "object",
+                            "properties": {
+                              "refundBeforeDeparture": {
+                                "nullable": true,
+                                "description": "null si la aerolínea no informa la condición.",
+                                "type": "object",
+                                "properties": {
+                                  "allowed": {
+                                    "type": "boolean"
+                                  },
+                                  "penaltyMinor": {
+                                    "nullable": true,
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "penaltyCurrency": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "allowed",
+                                  "penaltyMinor",
+                                  "penaltyCurrency"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "changeBeforeDeparture": {
+                                "nullable": true,
+                                "description": "null si la aerolínea no informa la condición.",
+                                "type": "object",
+                                "properties": {
+                                  "allowed": {
+                                    "type": "boolean"
+                                  },
+                                  "penaltyMinor": {
+                                    "nullable": true,
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "penaltyCurrency": {
+                                    "nullable": true,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "allowed",
+                                  "penaltyMinor",
+                                  "penaltyCurrency"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "refundBeforeDeparture",
+                              "changeBeforeDeparture"
+                            ],
+                            "additionalProperties": false
+                          },
                           "itineraries": {
                             "type": "array",
                             "items": {
@@ -170,6 +232,34 @@
                                   "type": "integer",
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
+                                },
+                                "fareBrandName": {
+                                  "nullable": true,
+                                  "description": "Nombre comercial de la tarifa (p. ej. Basic, Classic, Flex).",
+                                  "type": "string"
+                                },
+                                "baggage": {
+                                  "type": "object",
+                                  "properties": {
+                                    "carryOn": {
+                                      "nullable": true,
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "checked": {
+                                      "nullable": true,
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    }
+                                  },
+                                  "required": [
+                                    "carryOn",
+                                    "checked"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "Equipaje incluido por pasajero."
                                 },
                                 "segments": {
                                   "type": "array",
@@ -230,6 +320,8 @@
                               },
                               "required": [
                                 "durationMinutes",
+                                "fareBrandName",
+                                "baggage",
                                 "segments"
                               ],
                               "additionalProperties": false
@@ -247,6 +339,7 @@
                           "passengerCount",
                           "expiresAt",
                           "priceObservedAt",
+                          "conditions",
                           "itineraries"
                         ],
                         "additionalProperties": false
@@ -300,6 +393,317 @@
           }
         },
         "summary": "Busca vuelos en vivo (TE-05) con caché de 10 minutos (TE-06).",
+        "tags": [
+          "vuelos"
+        ]
+      }
+    },
+    "/v1/offers/{offerId}": {
+      "get": {
+        "operationId": "FlightsController_getOffer",
+        "parameters": [
+          {
+            "name": "offerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]{3,80}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Oferta con su precio actual y el desglose.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "offer": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "providerId": {
+                          "type": "string",
+                          "enum": [
+                            "duffel",
+                            "demo"
+                          ],
+                          "description": "'demo' son datos de demostración, no precios reales."
+                        },
+                        "ownerAirline": {
+                          "type": "string"
+                        },
+                        "ownerAirlineName": {
+                          "type": "string"
+                        },
+                        "ownerLogoUrl": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "totalAmountMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Total de la oferta en unidades menores (centavos) de `currency`, impuestos incluidos."
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "passengerCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Pasajeros que cubre el total."
+                        },
+                        "expiresAt": {
+                          "type": "string"
+                        },
+                        "priceObservedAt": {
+                          "type": "string"
+                        },
+                        "conditions": {
+                          "type": "object",
+                          "properties": {
+                            "refundBeforeDeparture": {
+                              "nullable": true,
+                              "description": "null si la aerolínea no informa la condición.",
+                              "type": "object",
+                              "properties": {
+                                "allowed": {
+                                  "type": "boolean"
+                                },
+                                "penaltyMinor": {
+                                  "nullable": true,
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "penaltyCurrency": {
+                                  "nullable": true,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "allowed",
+                                "penaltyMinor",
+                                "penaltyCurrency"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "changeBeforeDeparture": {
+                              "nullable": true,
+                              "description": "null si la aerolínea no informa la condición.",
+                              "type": "object",
+                              "properties": {
+                                "allowed": {
+                                  "type": "boolean"
+                                },
+                                "penaltyMinor": {
+                                  "nullable": true,
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "penaltyCurrency": {
+                                  "nullable": true,
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "allowed",
+                                "penaltyMinor",
+                                "penaltyCurrency"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "refundBeforeDeparture",
+                            "changeBeforeDeparture"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "itineraries": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "durationMinutes": {
+                                "nullable": true,
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "fareBrandName": {
+                                "nullable": true,
+                                "description": "Nombre comercial de la tarifa (p. ej. Basic, Classic, Flex).",
+                                "type": "string"
+                              },
+                              "baggage": {
+                                "type": "object",
+                                "properties": {
+                                  "carryOn": {
+                                    "nullable": true,
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "checked": {
+                                    "nullable": true,
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "carryOn",
+                                  "checked"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Equipaje incluido por pasajero."
+                              },
+                              "segments": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "marketingCarrier": {
+                                      "type": "string"
+                                    },
+                                    "marketingCarrierName": {
+                                      "type": "string"
+                                    },
+                                    "operatingCarrierName": {
+                                      "type": "string"
+                                    },
+                                    "flightNumber": {
+                                      "type": "string"
+                                    },
+                                    "origin": {
+                                      "type": "string"
+                                    },
+                                    "destination": {
+                                      "type": "string"
+                                    },
+                                    "departureAt": {
+                                      "type": "string",
+                                      "description": "Hora local del aeropuerto, ISO 8601 sin zona."
+                                    },
+                                    "arrivalAt": {
+                                      "type": "string"
+                                    },
+                                    "durationMinutes": {
+                                      "nullable": true,
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "aircraftName": {
+                                      "nullable": true,
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "marketingCarrier",
+                                    "marketingCarrierName",
+                                    "operatingCarrierName",
+                                    "flightNumber",
+                                    "origin",
+                                    "destination",
+                                    "departureAt",
+                                    "arrivalAt",
+                                    "durationMinutes",
+                                    "aircraftName"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "durationMinutes",
+                              "fareBrandName",
+                              "baggage",
+                              "segments"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "providerId",
+                        "ownerAirline",
+                        "ownerAirlineName",
+                        "ownerLogoUrl",
+                        "totalAmountMinor",
+                        "currency",
+                        "passengerCount",
+                        "expiresAt",
+                        "priceObservedAt",
+                        "conditions",
+                        "itineraries"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "pricing": {
+                      "type": "object",
+                      "properties": {
+                        "offerTotalMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Lo que cobra la aerolínea, impuestos incluidos."
+                        },
+                        "serviceFeeMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Cargo de servicio de HamsterApp."
+                        },
+                        "totalMinor": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "currency": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "offerTotalMinor",
+                        "serviceFeeMinor",
+                        "totalMinor",
+                        "currency"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "checkedAt": {
+                      "type": "string",
+                      "description": "Cuándo se confirmó el precio con el proveedor (HU-300)."
+                    }
+                  },
+                  "required": [
+                    "offer",
+                    "pricing",
+                    "checkedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "La oferta venció o ya no existe."
+          },
+          "503": {
+            "description": "Proveedor no configurado, con fallas o circuito abierto."
+          }
+        },
+        "summary": "Confirma precio y disponibilidad de una oferta antes de pagar (HU-300).",
         "tags": [
           "vuelos"
         ]

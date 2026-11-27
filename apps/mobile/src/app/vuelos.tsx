@@ -1,5 +1,5 @@
 import { findPlaceByCode } from '@hamsterapp/core-places'
-import { formatPassengerSummary, formatPlaceLabel, fromSearchParams } from '@hamsterapp/feature-flight-search'
+import { formatPassengerSummary, formatPlaceLabel, fromSearchParams, toSearchParams } from '@hamsterapp/feature-flight-search'
 import { Button, Card, FONTS, useThemeColors } from '@hamsterapp/platform-ui'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useMemo } from 'react'
@@ -57,7 +57,7 @@ export default function ResultsScreen() {
     </View>
   )
 
-  return <FlightResultsView query={{ ...query, tripType: query.tripType }} header={header} />
+  return <FlightResultsView query={{ ...query, tripType: query.tripType }} header={header} searchParams={toSearchParams(query)} />
 }
 
 const styles = StyleSheet.create({
