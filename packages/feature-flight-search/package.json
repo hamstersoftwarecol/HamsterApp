@@ -1,0 +1,15 @@
+{
+  "name": "@hamsterapp/feature-flight-search",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.ts" },
+  "scripts": { "typecheck": "tsc --noEmit", "test": "vitest run" },
+  "dependencies": {
+    "@hamsterapp/core-places": "workspace:*",
+    "@hamsterapp/core-types": "workspace:*",
+    "@hamsterapp/core-utils": "workspace:*"
+  },
+  "peerDependencies": { "react": ">=19" },
+  "devDependencies": { "@types/react": "~19.3.0", "react": "19.3.0", "typescript": "^6.0.2", "vitest": "^4.1.2" }
+}

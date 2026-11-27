@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@hamsterapp/core-types", "@hamsterapp/core-utils"],
+  transpilePackages: ["@hamsterapp/core-places", "@hamsterapp/core-theme", "@hamsterapp/core-types", "@hamsterapp/core-utils", "@hamsterapp/feature-flight-search"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
