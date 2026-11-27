@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, test y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+# Despliegues (TE-02, pendiente de cuentas):
+# - web     → Vercel: previews por PR y producción con aprobación.
+# - mobile  → EAS Build + EAS Update: builds internos por PR, tiendas con aprobación.
+# - backend → contenedor en la nube elegida (staging automático, prod con aprobación).
+# Se agregan como jobs separados cuando existan las cuentas y los secretos en GitHub.
