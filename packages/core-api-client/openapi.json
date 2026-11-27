@@ -1,0 +1,284 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "AppController_getHello",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "App"
+        ]
+      }
+    },
+    "/v1/flights/search": {
+      "post": {
+        "operationId": "FlightsController_search",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tripType": {
+                    "type": "string",
+                    "enum": [
+                      "round_trip",
+                      "one_way"
+                    ]
+                  },
+                  "legs": {
+                    "minItems": 1,
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "origin": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        "destination": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{3}$"
+                        },
+                        "date": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                        }
+                      },
+                      "required": [
+                        "origin",
+                        "destination",
+                        "date"
+                      ]
+                    }
+                  },
+                  "passengers": {
+                    "type": "object",
+                    "properties": {
+                      "adults": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9
+                      },
+                      "children": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 8
+                      },
+                      "infants": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4
+                      }
+                    },
+                    "required": [
+                      "adults",
+                      "children",
+                      "infants"
+                    ]
+                  },
+                  "cabin": {
+                    "type": "string",
+                    "enum": [
+                      "economy",
+                      "premium_economy",
+                      "business",
+                      "first"
+                    ]
+                  }
+                },
+                "required": [
+                  "tripType",
+                  "legs",
+                  "passengers",
+                  "cabin"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ofertas ordenadas de la más barata a la más cara.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "offers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "providerId": {
+                            "type": "string",
+                            "enum": [
+                              "duffel"
+                            ]
+                          },
+                          "ownerAirline": {
+                            "type": "string"
+                          },
+                          "totalAmountMinor": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Total de la oferta en unidades menores (centavos) de `currency`, impuestos incluidos."
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "type": "string"
+                          },
+                          "priceObservedAt": {
+                            "type": "string"
+                          },
+                          "itineraries": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "durationMinutes": {
+                                  "nullable": true,
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "segments": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "marketingCarrier": {
+                                        "type": "string"
+                                      },
+                                      "marketingCarrierName": {
+                                        "type": "string"
+                                      },
+                                      "flightNumber": {
+                                        "type": "string"
+                                      },
+                                      "origin": {
+                                        "type": "string"
+                                      },
+                                      "destination": {
+                                        "type": "string"
+                                      },
+                                      "departureAt": {
+                                        "type": "string",
+                                        "description": "Hora local del aeropuerto, ISO 8601 sin zona."
+                                      },
+                                      "arrivalAt": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "marketingCarrier",
+                                      "marketingCarrierName",
+                                      "flightNumber",
+                                      "origin",
+                                      "destination",
+                                      "departureAt",
+                                      "arrivalAt"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "durationMinutes",
+                                "segments"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "providerId",
+                          "ownerAirline",
+                          "totalAmountMinor",
+                          "currency",
+                          "expiresAt",
+                          "priceObservedAt",
+                          "itineraries"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "properties": {
+                        "providerId": {
+                          "type": "string",
+                          "enum": [
+                            "duffel"
+                          ]
+                        },
+                        "cached": {
+                          "type": "boolean",
+                          "description": "true si la respuesta salió de la caché (TE-06)."
+                        },
+                        "searchedAt": {
+                          "type": "string"
+                        },
+                        "latencyMs": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Tiempo de la búsqueda en el proveedor; 0 si salió de la caché."
+                        }
+                      },
+                      "required": [
+                        "providerId",
+                        "cached",
+                        "searchedAt",
+                        "latencyMs"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "offers",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Proveedor no configurado, con fallas o circuito abierto."
+          }
+        },
+        "summary": "Busca vuelos en vivo (TE-05) con caché de 10 minutos (TE-06).",
+        "tags": [
+          "vuelos"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "HamsterApp API",
+    "description": "API de búsqueda y compra de vuelos de HamsterApp.",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "schemas": {}
+  }
+}

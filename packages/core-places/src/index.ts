@@ -1,4 +1,6 @@
 export { AIRPORTS } from './airports'
 export type { Airport } from './airports'
+export { MAX_SUGGESTION_DISTANCE_KM, distanceKm, findNearestAirport } from './nearestAirport'
+export type { Coordinates } from './nearestAirport'
 export { findPlaceByCode, searchPlaces } from './searchPlaces'
 export type { AirportPlace, CityPlace, Place } from './searchPlaces'

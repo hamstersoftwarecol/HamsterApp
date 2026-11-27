@@ -12,6 +12,10 @@ export const MESSAGES = {
   tooManyPassengers: 'Puedes buscar hasta 9 pasajeros por reserva.',
   moreInfantsThanAdults: 'Cada bebé debe viajar con un adulto.',
   noAdults: 'Se necesita al menos un adulto.',
+  useMyLocation: 'Usar mi ubicación',
+  locating: 'Buscando el aeropuerto más cercano…',
+  locationUnavailable: 'No pudimos usar tu ubicación. Elige el aeropuerto de salida.',
+  noNearbyAirport: 'No encontramos un aeropuerto cerca. Elige el de salida.',
 } as const
 
 export const CABIN_LABELS: Record<CabinClass, string> = {

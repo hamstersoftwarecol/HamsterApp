@@ -1,0 +1,66 @@
+import { z } from 'zod';
+
+const iata = z.string().regex(/^[A-Z]{3}$/, 'Debe ser un código IATA de 3 letras en mayúscula.');
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Debe tener el formato AAAA-MM-DD.');
+
+const legSchema = z.object({ origin: iata, destination: iata, date: isoDate });
+
+/** Entrada de POST /v1/flights/search. Mismas reglas que la validación del formulario (HU-001, HU-006). */
+export const flightSearchRequestSchema = z
+  .object({
+    tripType: z.enum(['round_trip', 'one_way']),
+    legs: z.array(legSchema).min(1).max(2),
+    passengers: z.object({
+      adults: z.int().min(1).max(9),
+      children: z.int().min(0).max(8),
+      infants: z.int().min(0).max(4),
+    }),
+    cabin: z.enum(['economy', 'premium_economy', 'business', 'first']),
+  })
+  .superRefine((query, ctx) => {
+    const { adults, children, infants } = query.passengers;
+    if (adults + children + infants > 9) ctx.addIssue({ code: 'custom', path: ['passengers'], message: 'Máximo 9 pasajeros por reserva.' });
+    if (infants > adults) ctx.addIssue({ code: 'custom', path: ['passengers', 'infants'], message: 'Cada bebé debe viajar con un adulto.' });
+    if (query.tripType === 'round_trip' && query.legs.length !== 2) ctx.addIssue({ code: 'custom', path: ['legs'], message: 'Ida y vuelta necesita 2 tramos.' });
+    if (query.tripType === 'one_way' && query.legs.length !== 1) ctx.addIssue({ code: 'custom', path: ['legs'], message: 'Solo ida necesita 1 tramo.' });
+    query.legs.forEach((leg, index) => {
+      if (leg.origin === leg.destination) ctx.addIssue({ code: 'custom', path: ['legs', index], message: 'El origen y el destino no pueden ser iguales.' });
+      const previous = query.legs[index - 1];
+      if (previous && leg.date < previous.date) ctx.addIssue({ code: 'custom', path: ['legs', index, 'date'], message: 'Las fechas deben ir en orden.' });
+    });
+  });
+
+export type FlightSearchRequest = z.infer<typeof flightSearchRequestSchema>;
+
+const segmentSchema = z.object({
+  marketingCarrier: z.string(),
+  marketingCarrierName: z.string(),
+  flightNumber: z.string(),
+  origin: z.string(),
+  destination: z.string(),
+  departureAt: z.string().describe('Hora local del aeropuerto, ISO 8601 sin zona.'),
+  arrivalAt: z.string(),
+});
+
+export const flightOfferSchema = z.object({
+  id: z.string(),
+  providerId: z.literal('duffel'),
+  ownerAirline: z.string(),
+  totalAmountMinor: z.int().describe('Total de la oferta en unidades menores (centavos) de `currency`, impuestos incluidos.'),
+  currency: z.string(),
+  expiresAt: z.string(),
+  priceObservedAt: z.string(),
+  itineraries: z.array(z.object({ durationMinutes: z.int().nullable(), segments: z.array(segmentSchema) })),
+});
+
+export const flightSearchResponseSchema = z.object({
+  offers: z.array(flightOfferSchema),
+  meta: z.object({
+    providerId: z.literal('duffel'),
+    cached: z.boolean().describe('true si la respuesta salió de la caché (TE-06).'),
+    searchedAt: z.string(),
+    latencyMs: z.int().describe('Tiempo de la búsqueda en el proveedor; 0 si salió de la caché.'),
+  }),
+});
+
+export type FlightSearchResponse = z.infer<typeof flightSearchResponseSchema>;

@@ -24,7 +24,13 @@ const main = async () => {
   for (const route of ROUTES) {
     const startedAt = performance.now();
     try {
-      const offers = await searchDuffelFlights(client, { ...route, departureDate, returnDate, adults: 1 });
+      const offers = await searchDuffelFlights(client, {
+        legs: [
+          { ...route, date: departureDate },
+          { origin: route.destination, destination: route.origin, date: returnDate },
+        ],
+        passengers: { adults: 1, children: 0, infants: 0 },
+      });
       const seconds = ((performance.now() - startedAt) / 1000).toFixed(1);
       const airlines = [...new Set(offers.map((offer) => offer.ownerAirline))].sort();
       const cheapest = offers[0];

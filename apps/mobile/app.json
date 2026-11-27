@@ -33,7 +33,13 @@
           "imageWidth": 76
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "HamsterApp usa tu ubicación solo para sugerirte el aeropuerto de salida más cercano."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

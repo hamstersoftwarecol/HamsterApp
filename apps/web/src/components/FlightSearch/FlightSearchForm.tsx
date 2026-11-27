@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  MESSAGES,
   toSearchParams,
   useFlightSearchForm,
   useRecentSearches,
@@ -14,6 +15,7 @@ import { PassengerPicker } from "./components/PassengerPicker";
 import { PlaceCombobox } from "./components/PlaceCombobox";
 import { RecentSearchList } from "./components/RecentSearchList";
 import { browserStorage } from "./hooks/browserStorage";
+import { useNearestAirport } from "./hooks/useNearestAirport";
 
 const TRIP_TYPES: { value: FormTripType; label: string }[] = [
   { value: "round_trip", label: "Ida y vuelta" },
@@ -25,6 +27,7 @@ export const FlightSearchForm = () => {
   const router = useRouter();
   const { state, dispatch, errors, limits, today, submit, loadRecent } = useFlightSearchForm();
   const { recentSearches, saveRecentSearch, clearRecentSearches } = useRecentSearches(browserStorage);
+  const nearest = useNearestAirport((place) => dispatch({ type: "setOrigin", place }), state.origin === null);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -46,13 +49,25 @@ export const FlightSearchForm = () => {
 
         <div className="mt-5 flex flex-col gap-4 lg:flex-row lg:items-start">
           <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-start">
-            <PlaceCombobox
-              label="Desde"
-              placeholder="Ciudad o aeropuerto"
-              value={state.origin}
-              onChange={(place) => dispatch({ type: "setOrigin", place })}
-              error={errors.origin}
-            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <PlaceCombobox
+                label="Desde"
+                placeholder="Ciudad o aeropuerto"
+                value={state.origin}
+                onChange={(place) => dispatch({ type: "setOrigin", place })}
+                error={errors.origin}
+              />
+              <div className="flex min-h-5 flex-col items-start gap-0.5 text-sm" aria-live="polite">
+                {nearest.status.state === "locating" ? (
+                  <span className="text-ink-secondary">{MESSAGES.locating}</span>
+                ) : (
+                  <button type="button" onClick={nearest.locate} className="whitespace-nowrap font-semibold text-brand hover:underline">
+                    ◎ {MESSAGES.useMyLocation}
+                  </button>
+                )}
+                {nearest.status.state === "error" && <span className="text-ink-secondary">{nearest.status.message}</span>}
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => dispatch({ type: "swap" })}

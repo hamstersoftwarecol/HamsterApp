@@ -1,4 +1,5 @@
 import {
+  MESSAGES,
   formatPassengerSummary,
   formatPlaceLabel,
   toSearchParams,
@@ -17,6 +18,7 @@ import { PlacePickerModal } from './components/PlacePickerModal'
 import { RecentSearchList } from './components/RecentSearchList'
 import { formatShortDate } from './hooks/dates'
 import { deviceStorage } from './hooks/deviceStorage'
+import { useNearestAirport } from './hooks/useNearestAirport'
 
 const TRIP_TYPES: { value: FormTripType; label: string }[] = [
   { value: 'round_trip', label: 'Ida y vuelta' },
@@ -32,6 +34,7 @@ export const FlightSearchScreen = () => {
   const { state, dispatch, errors, limits, today, submit, loadRecent } = useFlightSearchForm()
   const { recentSearches, saveRecentSearch, clearRecentSearches } = useRecentSearches(deviceStorage)
   const [openPicker, setOpenPicker] = useState<OpenPicker>(null)
+  const nearest = useNearestAirport((place) => dispatch({ type: 'setOrigin', place }), state.origin === null)
   const close = () => setOpenPicker(null)
 
   const handleSubmit = () => {
@@ -67,6 +70,18 @@ export const FlightSearchScreen = () => {
             onPress={() => setOpenPicker('origin')}
             error={errors.origin}
           />
+          <View accessibilityLiveRegion="polite" style={styles.locate}>
+            {nearest.status.state === 'locating' ? (
+              <Text style={[styles.locateText, { color: theme.inkSecondary }]}>{MESSAGES.locating}</Text>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={nearest.locate} hitSlop={8}>
+                <Text style={[styles.locateLink, { color: theme.brand }]}>◎ {MESSAGES.useMyLocation}</Text>
+              </Pressable>
+            )}
+            {nearest.status.state === 'error' ? (
+              <Text style={[styles.locateText, { color: theme.inkSecondary }]}>{nearest.status.message}</Text>
+            ) : null}
+          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Intercambiar origen y destino"
@@ -178,4 +193,7 @@ const styles = StyleSheet.create({
   swap: { alignSelf: 'center', width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   swapIcon: { fontSize: 18 },
   row: { flexDirection: 'row', gap: 8 },
+  locate: { gap: 2 },
+  locateLink: { fontFamily: FONTS.semibold, fontSize: 14 },
+  locateText: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 18 },
 })
