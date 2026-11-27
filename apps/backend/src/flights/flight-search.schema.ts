@@ -47,6 +47,18 @@ const segmentSchema = z.object({
   aircraftName: z.string().nullable(),
 });
 
+const fareConditionSchema = z
+  .object({ allowed: z.boolean(), penaltyMinor: z.int().nullable(), penaltyCurrency: z.string().nullable() })
+  .nullable()
+  .describe('null si la aerolínea no informa la condición.');
+
+const itinerarySchema = z.object({
+  durationMinutes: z.int().nullable(),
+  fareBrandName: z.string().nullable().describe('Nombre comercial de la tarifa (p. ej. Basic, Classic, Flex).'),
+  baggage: z.object({ carryOn: z.int().nullable(), checked: z.int().nullable() }).describe('Equipaje incluido por pasajero.'),
+  segments: z.array(segmentSchema),
+});
+
 export const flightOfferSchema = z.object({
   id: z.string(),
   providerId: providerIdSchema,
@@ -58,8 +70,22 @@ export const flightOfferSchema = z.object({
   passengerCount: z.int().describe('Pasajeros que cubre el total.'),
   expiresAt: z.string(),
   priceObservedAt: z.string(),
-  itineraries: z.array(z.object({ durationMinutes: z.int().nullable(), segments: z.array(segmentSchema) })),
+  conditions: z.object({ refundBeforeDeparture: fareConditionSchema, changeBeforeDeparture: fareConditionSchema }),
+  itineraries: z.array(itinerarySchema),
 });
+
+export const offerDetailResponseSchema = z.object({
+  offer: flightOfferSchema,
+  pricing: z.object({
+    offerTotalMinor: z.int().describe('Lo que cobra la aerolínea, impuestos incluidos.'),
+    serviceFeeMinor: z.int().describe('Cargo de servicio de HamsterApp.'),
+    totalMinor: z.int(),
+    currency: z.string(),
+  }),
+  checkedAt: z.string().describe('Cuándo se confirmó el precio con el proveedor (HU-300).'),
+});
+
+export type OfferDetailResponse = z.infer<typeof offerDetailResponseSchema>;
 
 export const flightSearchResponseSchema = z.object({
   offers: z.array(flightOfferSchema),

@@ -10,7 +10,10 @@ import {
   itineraryDuration,
   layoversOf,
   stopsOf,
+  describeFare,
   RESULTS_MESSAGES,
+  type FareFeature,
+  type FlightGroup,
   type FlightOffer,
   type Itinerary,
 } from "@hamsterapp/feature-flight-results";
@@ -101,16 +104,53 @@ const ItineraryDetail = ({ itinerary, label }: { itinerary: Itinerary; label: st
   );
 };
 
-type OfferCardProps = { offer: FlightOffer; expired: boolean };
+const FEATURE_ICON: Record<FareFeature["tone"], string> = { yes: "✓", partial: "◐", no: "✕", unknown: "?" };
 
-/** Resultado de vuelo (HU-020) con detalle desplegable (HU-028). */
-export const OfferCard = ({ offer, expired }: OfferCardProps) => {
+const FareOption = ({ offer, onChoose, disabled }: { offer: FlightOffer; onChoose: () => void; disabled: boolean }) => {
+  const fare = describeFare(offer);
+  return (
+    <li className="flex flex-col gap-3 rounded-md border border-line p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="font-semibold">{fare.name}</p>
+        <ul className="mt-1 grid gap-x-4 gap-y-0.5 text-sm text-ink-secondary sm:grid-cols-2">
+          {fare.features.map((feature) => (
+            <li key={feature.label} className="flex gap-1.5">
+              <span aria-hidden="true" className={feature.tone === "yes" ? "text-brand" : feature.tone === "no" ? "text-danger-ink" : ""}>
+                {FEATURE_ICON[feature.tone]}
+              </span>
+              {feature.label}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
+        <p className="text-lg font-extrabold tabular-nums">{formatOfferPrice(offer)}</p>
+        <button
+          type="button"
+          onClick={onChoose}
+          disabled={disabled}
+          aria-label={`Elegir tarifa ${fare.name} por ${formatOfferPrice(offer)}`}
+          className="rounded-md bg-brand px-5 py-2 text-sm font-semibold text-brand-on transition hover:brightness-110 disabled:opacity-40"
+        >
+          {RESULTS_MESSAGES.chooseFare}
+        </button>
+      </div>
+    </li>
+  );
+};
+
+type OfferCardProps = { group: FlightGroup; expired: boolean; onChoose: (offer: FlightOffer) => void };
+
+/** Vuelo (HU-020) con sus tarifas (HU-029), detalle desplegable (HU-028) y paso al checkout (HU-030). */
+export const OfferCard = ({ group, expired, onChoose }: OfferCardProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const detailId = useId();
+  const offer = group.lead;
+  const cheapest = group.options[0] ?? offer;
   const labels = offer.itineraries.length > 1 ? ["Ida", "Vuelta"] : ["Ida"];
 
   return (
-    <article className={`rounded-lg border border-line bg-surface-000 shadow-sm ${expired ? "opacity-60" : ""}`} aria-label={`${offer.ownerAirlineName}, ${formatOfferPrice(offer)}`}>
+    <article className={`rounded-lg border border-line bg-surface-000 shadow-sm ${expired ? "opacity-60" : ""}`} aria-label={`${offer.ownerAirlineName}, desde ${formatOfferPrice(cheapest)}`}>
       <div className="grid gap-4 p-4 sm:grid-cols-[1fr_auto] sm:p-5">
         <div className="space-y-4">
           <p className="flex items-center gap-2 text-sm font-semibold">
@@ -125,7 +165,8 @@ export const OfferCard = ({ offer, expired }: OfferCardProps) => {
         </div>
         <div className="flex flex-row items-end justify-between gap-3 border-t border-line pt-4 sm:flex-col sm:items-end sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0">
           <div className="sm:text-right">
-            <p className="text-2xl font-extrabold tabular-nums">{formatOfferPrice(offer)}</p>
+            {group.options.length > 1 && <p className="text-xs text-ink-secondary">desde</p>}
+            <p className="text-2xl font-extrabold tabular-nums">{formatOfferPrice(cheapest)}</p>
             <p className="max-w-40 text-xs text-ink-secondary">{RESULTS_MESSAGES.totalLabel(offer.passengerCount)}</p>
             {expired && <p className="mt-1 text-xs font-semibold text-danger-ink">{RESULTS_MESSAGES.expiredTitle}</p>}
           </div>
@@ -136,15 +177,25 @@ export const OfferCard = ({ offer, expired }: OfferCardProps) => {
             onClick={() => setIsOpen((open) => !open)}
             className="rounded-md border border-line px-4 py-2 text-sm font-semibold text-brand transition hover:bg-brand-soft"
           >
-            {isOpen ? "Ocultar detalle" : "Ver detalle"}
+            {isOpen ? "Ocultar" : `Ver ${RESULTS_MESSAGES.fareOptions(group.options.length)} y detalle`}
           </button>
         </div>
       </div>
       {isOpen && (
-        <div id={detailId} className="grid gap-5 border-t border-line p-4 sm:p-5 md:grid-cols-2">
-          {offer.itineraries.map((itinerary, index) => (
-            <ItineraryDetail key={index} itinerary={itinerary} label={labels[index] ?? `Tramo ${index + 1}`} />
-          ))}
+        <div id={detailId} className="space-y-5 border-t border-line p-4 sm:p-5">
+          <section aria-label="Tarifas">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink-secondary">Elige tu tarifa</p>
+            <ul className="space-y-2">
+              {group.options.map((option) => (
+                <FareOption key={option.id} offer={option} disabled={expired} onChoose={() => onChoose(option)} />
+              ))}
+            </ul>
+          </section>
+          <div className="grid gap-5 md:grid-cols-2">
+            {offer.itineraries.map((itinerary, index) => (
+              <ItineraryDetail key={index} itinerary={itinerary} label={labels[index] ?? `Tramo ${index + 1}`} />
+            ))}
+          </div>
         </div>
       )}
     </article>

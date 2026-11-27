@@ -14,6 +14,16 @@ export type NormalizedSegment = {
   aircraftName: string | null;
 };
 
+export type FareCondition = { allowed: boolean; penaltyMinor: number | null; penaltyCurrency: string | null } | null;
+
+export type NormalizedItinerary = {
+  durationMinutes: number | null;
+  fareBrandName: string | null;
+  /** Equipaje incluido por pasajero (null si el proveedor no lo informa). */
+  baggage: { carryOn: number | null; checked: number | null };
+  segments: NormalizedSegment[];
+};
+
 export type NormalizedFlightOffer = {
   id: string;
   providerId: 'duffel' | 'demo';
@@ -25,7 +35,8 @@ export type NormalizedFlightOffer = {
   passengerCount: number;
   expiresAt: string;
   priceObservedAt: string;
-  itineraries: { durationMinutes: number | null; segments: NormalizedSegment[] }[];
+  conditions: { refundBeforeDeparture: FareCondition; changeBeforeDeparture: FareCondition };
+  itineraries: NormalizedItinerary[];
 };
 
 type DuffelSegmentInput = Pick<
@@ -40,13 +51,17 @@ type DuffelSegmentInput = Pick<
   aircraft: Pick<OfferSliceSegment['aircraft'], 'name'> | null;
   origin: Pick<OfferSliceSegment['origin'], 'iata_code'>;
   destination: Pick<OfferSliceSegment['destination'], 'iata_code'>;
+  passengers?: { baggages: { type: 'carry_on' | 'checked'; quantity: number }[] }[];
 };
+
+type DuffelConditionInput = { allowed: boolean; penalty_amount: string | null; penalty_currency: string | null } | null;
 
 /** Solo los campos que usamos de una oferta de Duffel; una `Offer` completa del SDK es asignable a este tipo. */
 export type DuffelOfferInput = Pick<Offer, 'id' | 'total_amount' | 'total_currency' | 'expires_at'> & {
   owner: Pick<Offer['owner'], 'iata_code' | 'name' | 'logo_symbol_url'>;
   passengers: unknown[];
-  slices: (Pick<OfferSlice, 'duration'> & { segments: DuffelSegmentInput[] })[];
+  conditions?: { refund_before_departure?: DuffelConditionInput; change_before_departure?: DuffelConditionInput };
+  slices: (Pick<OfferSlice, 'duration'> & { fare_brand_name?: string | null; segments: DuffelSegmentInput[] })[];
 };
 
 /** "459900.5" → 45990050. Evita errores de coma flotante al pasar a unidades menores. */
@@ -81,6 +96,24 @@ const mapSegment = (segment: DuffelSegmentInput): NormalizedSegment => ({
   aircraftName: segment.aircraft?.name ?? null,
 });
 
+const mapCondition = (condition: DuffelConditionInput | undefined): FareCondition =>
+  condition
+    ? {
+        allowed: condition.allowed,
+        penaltyMinor: condition.penalty_amount === null ? null : parseAmountToMinor(condition.penalty_amount),
+        penaltyCurrency: condition.penalty_currency,
+      }
+    : null;
+
+/** Equipaje del primer pasajero en el primer tramo: es el que la aerolínea aplica a toda la ruta de ese tramo. */
+const mapBaggage = (segments: DuffelSegmentInput[]) => {
+  const baggages = segments[0]?.passengers?.[0]?.baggages;
+  if (!baggages) return { carryOn: null, checked: null };
+  const count = (type: 'carry_on' | 'checked') =>
+    baggages.filter((bag) => bag.type === type).reduce((sum, bag) => sum + bag.quantity, 0);
+  return { carryOn: count('carry_on'), checked: count('checked') };
+};
+
 export const mapDuffelOffer = (offer: DuffelOfferInput, observedAt: string): NormalizedFlightOffer => ({
   id: offer.id,
   providerId: 'duffel',
@@ -92,8 +125,14 @@ export const mapDuffelOffer = (offer: DuffelOfferInput, observedAt: string): Nor
   passengerCount: offer.passengers.length,
   expiresAt: offer.expires_at,
   priceObservedAt: observedAt,
+  conditions: {
+    refundBeforeDeparture: mapCondition(offer.conditions?.refund_before_departure),
+    changeBeforeDeparture: mapCondition(offer.conditions?.change_before_departure),
+  },
   itineraries: offer.slices.map((slice) => ({
     durationMinutes: parseIsoDurationToMinutes(slice.duration),
+    fareBrandName: slice.fare_brand_name ?? null,
+    baggage: mapBaggage(slice.segments),
     segments: slice.segments.map(mapSegment),
   })),
 });

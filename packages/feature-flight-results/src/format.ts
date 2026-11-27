@@ -1,5 +1,6 @@
 import { findPlaceByCode } from '@hamsterapp/core-places'
 import { formatMoney } from '@hamsterapp/core-utils'
+import type { TimeWindow } from './filters'
 import type { FlightOffer, SortMode, StopsBucket } from './offers'
 
 export const SORT_LABELS: Record<SortMode, string> = {
@@ -12,6 +13,13 @@ export const STOPS_LABELS: Record<StopsBucket, string> = {
   direct: 'Directo',
   one: '1 escala',
   twoPlus: '2 o más escalas',
+}
+
+export const TIME_WINDOW_LABELS: Record<TimeWindow, { label: string; range: string }> = {
+  earlyMorning: { label: 'Madrugada', range: '00:00 – 05:59' },
+  morning: { label: 'Mañana', range: '06:00 – 11:59' },
+  afternoon: { label: 'Tarde', range: '12:00 – 17:59' },
+  evening: { label: 'Noche', range: '18:00 – 23:59' },
 }
 
 export const RESULTS_MESSAGES = {
@@ -29,6 +37,8 @@ export const RESULTS_MESSAGES = {
   expiredTitle: 'Esta oferta ya venció',
   refresh: 'Actualizar',
   totalLabel: (passengers: number) => `Total ${passengers === 1 ? '1 pasajero' : `${passengers} pasajeros`}, impuestos incluidos`,
+  fareOptions: (count: number) => (count === 1 ? '1 tarifa' : `${count} tarifas`),
+  chooseFare: 'Elegir',
   resultsCount: (shown: number, total: number) =>
     shown === total ? `${total} ${total === 1 ? 'vuelo' : 'vuelos'}` : `${shown} de ${total} vuelos`,
 } as const

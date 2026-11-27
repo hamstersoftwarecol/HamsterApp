@@ -4,7 +4,9 @@ import {
   NO_FILTERS,
   RESULTS_MESSAGES,
   SORT_LABELS,
+  activeFilterCount,
   applyFilters,
+  groupFareOptions,
   buildFacets,
   formatDuration,
   hasActiveFilters,
@@ -18,7 +20,9 @@ import {
   type ResultFilters,
   type SortMode,
 } from '@hamsterapp/feature-flight-results'
+import { checkoutPath } from '@hamsterapp/feature-checkout'
 import { Button, FONTS, useThemeColors } from '@hamsterapp/platform-ui'
+import { router, type Href } from 'expo-router'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native'
 import { FiltersModal } from './components/FiltersModal'
@@ -89,7 +93,7 @@ const SortTabs = ({ offers, value, onChange }: { offers: FlightOffer[]; value: S
 }
 
 /** Resultados de vuelos en móvil: HU-020 a HU-024, HU-028, HU-031 y HU-032. */
-export const FlightResultsView = ({ query, header }: { query: FlightSearchBody; header: ReactNode }) => {
+export const FlightResultsView = ({ query, header, searchParams }: { query: FlightSearchBody; header: ReactNode; searchParams: string }) => {
   const theme = useThemeColors()
   const { state, retry } = useFlightSearch(apiClient, query)
   const [sortMode, setSortMode] = useState<SortMode>('best')
@@ -101,6 +105,8 @@ export const FlightResultsView = ({ query, header }: { query: FlightSearchBody; 
   const facets = useMemo(() => buildFacets(offers), [offers])
   const filtered = useMemo(() => applyFilters(offers, filters), [offers, filters])
   const visible = useMemo(() => sortOffers(filtered, sortMode), [filtered, sortMode])
+  const groups = useMemo(() => groupFareOptions(visible), [visible])
+  const totalFlights = useMemo(() => groupFareOptions(offers).length, [offers])
 
   const actionButton = (label: string) => <Button label={label} onPress={retry} />
 
@@ -135,15 +141,15 @@ export const FlightResultsView = ({ query, header }: { query: FlightSearchBody; 
           <SortTabs offers={filtered} value={sortMode} onChange={setSortMode} />
           <View style={styles.countRow}>
             <Text accessibilityLiveRegion="polite" style={[styles.body, { color: theme.inkSecondary }]}>
-              {RESULTS_MESSAGES.resultsCount(visible.length, offers.length)}
+              {RESULTS_MESSAGES.resultsCount(groups.length, totalFlights)}
             </Text>
             <Pressable accessibilityRole="button" onPress={() => setFiltersOpen(true)} style={[styles.filterButton, { borderColor: theme.border, backgroundColor: theme.surface000 }]}>
               <Text style={[styles.filterLabel, { color: theme.ink }]}>
-                Filtros{hasActiveFilters(filters) ? ` (${filters.stops.length + filters.airlines.length})` : ''}
+                Filtros{hasActiveFilters(filters) ? ` (${activeFilterCount(filters)})` : ''}
               </Text>
             </Pressable>
           </View>
-          {visible.length === 0 ? (
+          {groups.length === 0 ? (
             <Notice title={RESULTS_MESSAGES.emptyFiltersTitle}>
               <Button label={RESULTS_MESSAGES.clearFilters} variant="secondary" onPress={() => setFilters(NO_FILTERS)} />
             </Notice>
@@ -156,9 +162,15 @@ export const FlightResultsView = ({ query, header }: { query: FlightSearchBody; 
   return (
     <>
       <FlatList
-        data={visible}
-        keyExtractor={(offer) => offer.id}
-        renderItem={({ item }) => <OfferCard offer={item} expired={isExpired(item, now)} />}
+        data={groups}
+        keyExtractor={(group) => group.key}
+        renderItem={({ item }) => (
+          <OfferCard
+            group={item}
+            expired={isExpired(item.lead, now)}
+            onChoose={(offer) => router.push(checkoutPath(offer.id, offer.totalAmountMinor, searchParams) as Href)}
+          />
+        )}
         ListHeaderComponent={listHeader}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         contentContainerStyle={styles.list}

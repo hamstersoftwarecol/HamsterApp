@@ -12,9 +12,14 @@ const bogMdeOffer: DuffelOfferInput = {
   expires_at: '2026-11-27T03:30:00Z',
   owner: { iata_code: 'AV', name: 'Avianca', logo_symbol_url: 'https://assets.duffel.com/img/airlines/AV.svg' },
   passengers: [{}],
+  conditions: {
+    refund_before_departure: { allowed: false, penalty_amount: null, penalty_currency: null },
+    change_before_departure: { allowed: true, penalty_amount: '45.00', penalty_currency: 'USD' },
+  },
   slices: [
     {
       duration: 'PT1H5M',
+      fare_brand_name: 'Classic',
       segments: [
         {
           marketing_carrier: { iata_code: 'AV', name: 'Avianca' },
@@ -26,6 +31,7 @@ const bogMdeOffer: DuffelOfferInput = {
           destination: { iata_code: 'MDE' },
           departing_at: '2026-12-15T07:00:00',
           arriving_at: '2026-12-15T08:05:00',
+          passengers: [{ baggages: [{ type: 'carry_on', quantity: 1 }, { type: 'checked', quantity: 1 }] }],
         },
       ],
     },
@@ -71,9 +77,15 @@ describe('mapDuffelOffer', () => {
       passengerCount: 1,
       expiresAt: '2026-11-27T03:30:00Z',
       priceObservedAt: '2026-11-27T03:00:00Z',
+      conditions: {
+        refundBeforeDeparture: { allowed: false, penaltyMinor: null, penaltyCurrency: null },
+        changeBeforeDeparture: { allowed: true, penaltyMinor: 4500, penaltyCurrency: 'USD' },
+      },
       itineraries: [
         {
           durationMinutes: 65,
+          fareBrandName: 'Classic',
+          baggage: { carryOn: 1, checked: 1 },
           segments: [
             {
               marketingCarrier: 'AV',
@@ -91,5 +103,17 @@ describe('mapDuffelOffer', () => {
         },
       ],
     });
+  });
+});
+
+describe('mapDuffelOffer sin datos de tarifa', () => {
+  it('deja en null lo que el proveedor no informa', () => {
+    const { conditions: _conditions, ...withoutConditions } = bogMdeOffer;
+    const offer = mapDuffelOffer(
+      { ...withoutConditions, slices: bogMdeOffer.slices.map(({ fare_brand_name: _brand, ...slice }) => ({ ...slice, segments: slice.segments.map(({ passengers: _p, ...segment }) => segment) })) },
+      '2026-11-27T03:00:00Z',
+    );
+    expect(offer.conditions).toEqual({ refundBeforeDeparture: null, changeBeforeDeparture: null });
+    expect(offer.itineraries[0]).toMatchObject({ fareBrandName: null, baggage: { carryOn: null, checked: null } });
   });
 });

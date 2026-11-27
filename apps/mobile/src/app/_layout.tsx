@@ -40,6 +40,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="vuelos" />
+        <Stack.Screen name="checkout" />
       </Stack>
     </ThemeProvider>
   )

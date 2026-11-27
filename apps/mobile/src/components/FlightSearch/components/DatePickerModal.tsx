@@ -8,16 +8,22 @@ type DatePickerModalProps = {
   title: string
   visible: boolean
   value: string | null
-  minimumDate: string
+  minimumDate?: string
+  maximumDate?: string
+  /** Fecha con la que abre si no hay valor (p. ej. hace 30 años para una fecha de nacimiento). */
+  initialDate?: string
+  /** 'spinner' para fechas lejanas, como la de nacimiento; 'inline' (calendario) para fechas de viaje. */
+  display?: 'inline' | 'spinner'
   onConfirm: (date: string) => void
   onClose: () => void
 }
 
 /** iOS: calendario en una hoja con botón "Listo". Android: diálogo nativo del sistema. */
-export const DatePickerModal = ({ title, visible, value, minimumDate, onConfirm, onClose }: DatePickerModalProps) => {
+export const DatePickerModal = ({ title, visible, value, minimumDate, maximumDate, initialDate, display = 'inline', onConfirm, onClose }: DatePickerModalProps) => {
   const theme = useThemeColors()
   const scheme = useColorScheme()
-  const initial = value && value >= minimumDate ? value : minimumDate
+  const fallback = initialDate ?? minimumDate ?? maximumDate ?? new Date().toISOString().slice(0, 10)
+  const initial = value && (!minimumDate || value >= minimumDate) && (!maximumDate || value <= maximumDate) ? value : fallback
   const [draft, setDraft] = useState(initial)
 
   if (!visible) return null
@@ -27,7 +33,8 @@ export const DatePickerModal = ({ title, visible, value, minimumDate, onConfirm,
       <DateTimePicker
         mode="date"
         value={fromIsoDate(initial)}
-        minimumDate={fromIsoDate(minimumDate)}
+        minimumDate={minimumDate ? fromIsoDate(minimumDate) : undefined}
+        maximumDate={maximumDate ? fromIsoDate(maximumDate) : undefined}
         onValueChange={(_, date) => onConfirm(toIsoDate(date))}
         onDismiss={onClose}
       />
@@ -40,12 +47,13 @@ export const DatePickerModal = ({ title, visible, value, minimumDate, onConfirm,
         <Text style={[styles.title, { color: theme.ink }]}>{title}</Text>
         <DateTimePicker
           mode="date"
-          display="inline"
+          display={display}
           locale="es-CO"
           themeVariant={scheme === 'dark' ? 'dark' : 'light'}
           accentColor={theme.brand}
           value={fromIsoDate(draft)}
-          minimumDate={fromIsoDate(minimumDate)}
+          minimumDate={minimumDate ? fromIsoDate(minimumDate) : undefined}
+          maximumDate={maximumDate ? fromIsoDate(maximumDate) : undefined}
           onValueChange={(_, date) => setDraft(toIsoDate(date))}
         />
         <View style={styles.actions}>

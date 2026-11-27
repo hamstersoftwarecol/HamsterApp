@@ -19,7 +19,8 @@
     "@hamsterapp/core-theme": "workspace:*",
     "@hamsterapp/feature-flight-search": "workspace:*",
     "@hamsterapp/core-api-client": "workspace:*",
-    "@hamsterapp/feature-flight-results": "workspace:*"
+    "@hamsterapp/feature-flight-results": "workspace:*",
+    "@hamsterapp/feature-checkout": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

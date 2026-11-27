@@ -66,51 +66,80 @@ const buildItinerary = (
   const departureAt = `${leg.date}T${time}:00`;
   const flightMinutes = 55 + Math.floor(random() * 80);
   if (!withStop) {
-    return { durationMinutes: flightMinutes, segments: [segment(airline, leg.origin, leg.destination, departureAt, flightMinutes, random)] };
+    return { durationMinutes: flightMinutes, fareBrandName: null, baggage: { carryOn: null, checked: null }, segments: [segment(airline, leg.origin, leg.destination, departureAt, flightMinutes, random)] };
   }
   const hub = leg.origin === 'BOG' || leg.destination === 'BOG' ? 'PTY' : 'BOG';
   const firstMinutes = Math.round(flightMinutes * 0.6);
   const layoverMinutes = 60 + Math.floor(random() * 120);
   const first = segment(airline, leg.origin, hub, departureAt, firstMinutes, random);
   const second = segment(airline, hub, leg.destination, shiftLocal(departureAt, firstMinutes + layoverMinutes), flightMinutes, random);
-  return { durationMinutes: firstMinutes + layoverMinutes + flightMinutes, segments: [first, second] };
+  return { durationMinutes: firstMinutes + layoverMinutes + flightMinutes, fareBrandName: null, baggage: { carryOn: null, checked: null }, segments: [first, second] };
 };
 
+type DemoFare = {
+  name: string;
+  priceFactor: number;
+  baggage: { carryOn: number; checked: number };
+  refund: NormalizedFlightOffer['conditions']['refundBeforeDeparture'];
+  change: NormalizedFlightOffer['conditions']['changeBeforeDeparture'];
+};
+
+const FARES: DemoFare[] = [
+  { name: 'Basic', priceFactor: 1, baggage: { carryOn: 1, checked: 0 }, refund: { allowed: false, penaltyMinor: null, penaltyCurrency: null }, change: { allowed: false, penaltyMinor: null, penaltyCurrency: null } },
+  { name: 'Classic', priceFactor: 1.25, baggage: { carryOn: 1, checked: 1 }, refund: { allowed: false, penaltyMinor: null, penaltyCurrency: null }, change: { allowed: true, penaltyMinor: 4500, penaltyCurrency: 'USD' } },
+  { name: 'Flex', priceFactor: 1.6, baggage: { carryOn: 1, checked: 1 }, refund: { allowed: true, penaltyMinor: 3000, penaltyCurrency: 'USD' }, change: { allowed: true, penaltyMinor: 0, penaltyCurrency: 'USD' } },
+];
+
+/** Vuelos de demostración: varias combinaciones de vuelos, cada una con 2 o 3 tarifas (como Duffel). */
 export const buildDemoOffers = (query: FlightSearchRequest, now = new Date()): NormalizedFlightOffer[] => {
   const random = seededRandom(JSON.stringify(query));
   const passengerCount = query.passengers.adults + query.passengers.children + query.passengers.infants;
   const cabinFactor = { economy: 1, premium_economy: 1.6, business: 3.2, first: 5 }[query.cabin];
-  const offerCount = 6 + Math.floor(random() * 6);
+  const flightCount = 4 + Math.floor(random() * 4);
 
-  return Array.from({ length: offerCount }, (_, index) => {
+  return Array.from({ length: flightCount }, (_, flightIndex) => {
     const airline = AIRLINES[Math.floor(random() * AIRLINES.length)] ?? AIRLINES[0]!;
     const withStop = random() < 0.35;
     const itineraries = query.legs.map((leg) =>
       buildItinerary(leg, airline, DEPARTURE_TIMES[Math.floor(random() * DEPARTURE_TIMES.length)] ?? '07:15', withStop, random),
     );
     const perPassengerUsd = (70 + random() * 160) * query.legs.length * cabinFactor * (withStop ? 0.85 : 1);
-    return {
-      id: `demo_${index}_${Math.floor(random() * 1e9).toString(36)}`,
+    const fares = random() < 0.4 ? FARES.slice(1) : FARES;
+    return fares.map((fare, fareIndex) => ({
+      id: `demo_${flightIndex}${fareIndex}_${Math.floor(random() * 1e9).toString(36)}`,
       providerId: 'demo' as const,
       ownerAirline: airline.code,
       ownerAirlineName: airline.name,
       ownerLogoUrl: null,
-      totalAmountMinor: Math.round(perPassengerUsd * passengerCount * 100),
+      totalAmountMinor: Math.round(perPassengerUsd * fare.priceFactor * passengerCount * 100),
       currency: 'USD',
       passengerCount,
       expiresAt: new Date(now.getTime() + 30 * 60_000).toISOString(),
       priceObservedAt: now.toISOString(),
-      itineraries,
-    };
-  }).sort((a, b) => a.totalAmountMinor - b.totalAmountMinor);
+      conditions: { refundBeforeDeparture: fare.refund, changeBeforeDeparture: fare.change },
+      itineraries: itineraries.map((itinerary) => ({ ...itinerary, fareBrandName: fare.name, baggage: fare.baggage })),
+    }));
+  })
+    .flat()
+    .sort((a, b) => a.totalAmountMinor - b.totalAmountMinor);
 };
 
 @Injectable()
 export class DemoFlightProvider implements FlightProvider {
   readonly id = 'demo' as const;
+  /** Ofertas entregadas en búsquedas, para poder revalidarlas en el checkout. Solo memoria: es demostración. */
+  private readonly issued = new Map<string, NormalizedFlightOffer>();
 
   async search(query: FlightSearchRequest) {
     await new Promise((resolve) => setTimeout(resolve, DEMO_LATENCY_MS));
-    return buildDemoOffers(query);
+    const offers = buildDemoOffers(query);
+    for (const offer of offers) this.issued.set(offer.id, offer);
+    return offers;
+  }
+
+  async getOffer(offerId: string) {
+    const offer = this.issued.get(offerId);
+    if (!offer || Date.parse(offer.expiresAt) <= Date.now()) return null;
+    return { ...offer, priceObservedAt: new Date().toISOString() };
   }
 }

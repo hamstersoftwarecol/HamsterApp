@@ -55,3 +55,26 @@ describe('selectFlightProvider', () => {
     expect(selectFlightProvider(config({}))).toBeInstanceOf(DuffelFlightProvider);
   });
 });
+
+describe('DemoFlightProvider.getOffer', () => {
+  it('reconoce las ofertas que entregó y rechaza las desconocidas', async () => {
+    vi.useFakeTimers();
+    const provider = new DemoFlightProvider();
+    const searching = provider.search(query);
+    await vi.runAllTimersAsync();
+    const [first] = await searching;
+    vi.useRealTimers();
+
+    expect(first).toBeDefined();
+    expect((await provider.getOffer(first!.id))?.id).toBe(first!.id);
+    expect(await provider.getOffer('demo_inexistente')).toBeNull();
+  });
+
+  it('agrupa varias tarifas del mismo vuelo con condiciones distintas', () => {
+    const offers = buildDemoOffers(query, now);
+    const brands = new Set(offers.flatMap((offer) => offer.itineraries.map((itinerary) => itinerary.fareBrandName)));
+    expect([...brands].sort()).toEqual(expect.arrayContaining(['Classic', 'Flex']));
+    const flex = offers.find((offer) => offer.itineraries[0]?.fareBrandName === 'Flex');
+    expect(flex?.conditions.refundBeforeDeparture?.allowed).toBe(true);
+  });
+});

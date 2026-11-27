@@ -37,6 +37,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/offers/{offerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Confirma precio y disponibilidad de una oferta antes de pagar (HU-300). */
+        get: operations["FlightsController_getOffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -118,8 +135,29 @@ export interface operations {
                             passengerCount: number;
                             expiresAt: string;
                             priceObservedAt: string;
+                            conditions: {
+                                /** @description null si la aerolínea no informa la condición. */
+                                refundBeforeDeparture: {
+                                    allowed: boolean;
+                                    penaltyMinor: number | null;
+                                    penaltyCurrency: string | null;
+                                } | null;
+                                /** @description null si la aerolínea no informa la condición. */
+                                changeBeforeDeparture: {
+                                    allowed: boolean;
+                                    penaltyMinor: number | null;
+                                    penaltyCurrency: string | null;
+                                } | null;
+                            };
                             itineraries: {
                                 durationMinutes: number | null;
+                                /** @description Nombre comercial de la tarifa (p. ej. Basic, Classic, Flex). */
+                                fareBrandName: string | null;
+                                /** @description Equipaje incluido por pasajero. */
+                                baggage: {
+                                    carryOn: number | null;
+                                    checked: number | null;
+                                };
                                 segments: {
                                     marketingCarrier: string;
                                     marketingCarrierName: string;
@@ -149,6 +187,108 @@ export interface operations {
                         };
                     };
                 };
+            };
+            /** @description Proveedor no configurado, con fallas o circuito abierto. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FlightsController_getOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oferta con su precio actual y el desglose. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        offer: {
+                            id: string;
+                            /**
+                             * @description 'demo' son datos de demostración, no precios reales.
+                             * @enum {string}
+                             */
+                            providerId: "duffel" | "demo";
+                            ownerAirline: string;
+                            ownerAirlineName: string;
+                            ownerLogoUrl: string | null;
+                            /** @description Total de la oferta en unidades menores (centavos) de `currency`, impuestos incluidos. */
+                            totalAmountMinor: number;
+                            currency: string;
+                            /** @description Pasajeros que cubre el total. */
+                            passengerCount: number;
+                            expiresAt: string;
+                            priceObservedAt: string;
+                            conditions: {
+                                /** @description null si la aerolínea no informa la condición. */
+                                refundBeforeDeparture: {
+                                    allowed: boolean;
+                                    penaltyMinor: number | null;
+                                    penaltyCurrency: string | null;
+                                } | null;
+                                /** @description null si la aerolínea no informa la condición. */
+                                changeBeforeDeparture: {
+                                    allowed: boolean;
+                                    penaltyMinor: number | null;
+                                    penaltyCurrency: string | null;
+                                } | null;
+                            };
+                            itineraries: {
+                                durationMinutes: number | null;
+                                /** @description Nombre comercial de la tarifa (p. ej. Basic, Classic, Flex). */
+                                fareBrandName: string | null;
+                                /** @description Equipaje incluido por pasajero. */
+                                baggage: {
+                                    carryOn: number | null;
+                                    checked: number | null;
+                                };
+                                segments: {
+                                    marketingCarrier: string;
+                                    marketingCarrierName: string;
+                                    operatingCarrierName: string;
+                                    flightNumber: string;
+                                    origin: string;
+                                    destination: string;
+                                    /** @description Hora local del aeropuerto, ISO 8601 sin zona. */
+                                    departureAt: string;
+                                    arrivalAt: string;
+                                    durationMinutes: number | null;
+                                    aircraftName: string | null;
+                                }[];
+                            }[];
+                        };
+                        pricing: {
+                            /** @description Lo que cobra la aerolínea, impuestos incluidos. */
+                            offerTotalMinor: number;
+                            /** @description Cargo de servicio de HamsterApp. */
+                            serviceFeeMinor: number;
+                            totalMinor: number;
+                            currency: string;
+                        };
+                        /** @description Cuándo se confirmó el precio con el proveedor (HU-300). */
+                        checkedAt: string;
+                    };
+                };
+            };
+            /** @description La oferta venció o ya no existe. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Proveedor no configurado, con fallas o circuito abierto. */
             503: {
