@@ -1,5 +1,6 @@
 import { findPlaceByCode } from "@hamsterapp/core-places";
 import { formatPassengerSummary, formatPlaceLabel, fromSearchParams } from "@hamsterapp/feature-flight-search";
+import { FlightResults } from "@/components/FlightResults";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -35,25 +36,25 @@ const SearchSummary = async ({ searchParams }: Pick<ResultsPageProps, "searchPar
   }
 
   const [outbound, inbound] = query.legs;
+  if (query.tripType === "multi_city") return null;
   return (
-    <div className="rounded-lg border border-line bg-surface-000 p-6">
-      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-ink-secondary">Tu búsqueda</p>
-      <h1 className="mt-2 text-2xl font-extrabold text-balance sm:text-3xl">
-        {outbound && `${labelFor(outbound.origin)} → ${labelFor(outbound.destination)}`}
-      </h1>
-      <p className="mt-2 text-ink-secondary">
-        {outbound && formatDate(outbound.date)}
-        {inbound ? ` – ${formatDate(inbound.date)}` : " · Solo ida"} · {formatPassengerSummary(query.passengers, query.cabin)}
-      </p>
-      <div className="mt-6 rounded-md bg-brand-soft p-4">
-        <p className="font-semibold">Los precios en vivo llegan en el sprint 3.</p>
-        <p className="mt-1 text-sm text-ink-secondary">
-          Esta búsqueda ya se envía con el formato que usará la conexión con las aerolíneas (TE-05).
-        </p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-line bg-surface-000 p-5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-ink-secondary">Tu búsqueda</p>
+          <h1 className="mt-1 text-2xl font-extrabold text-balance sm:text-3xl">
+            {outbound && `${labelFor(outbound.origin)} → ${labelFor(outbound.destination)}`}
+          </h1>
+          <p className="mt-1 text-ink-secondary">
+            {outbound && formatDate(outbound.date)}
+            {inbound ? ` – ${formatDate(inbound.date)}` : " · Solo ida"} · {formatPassengerSummary(query.passengers, query.cabin)}
+          </p>
+        </div>
+        <Link href="/" className="font-semibold text-brand hover:underline">
+          Modificar búsqueda
+        </Link>
       </div>
-      <Link href="/" className="mt-6 inline-block font-semibold text-brand hover:underline">
-        Modificar búsqueda
-      </Link>
+      <FlightResults query={{ ...query, tripType: query.tripType }} />
     </div>
   );
 };
@@ -61,7 +62,7 @@ const SearchSummary = async ({ searchParams }: Pick<ResultsPageProps, "searchPar
 // Next.js exige export default en las páginas del App Router.
 export default function ResultsPage({ searchParams }: ResultsPageProps) {
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
       <Suspense fallback={<div className="h-48 animate-pulse rounded-lg bg-surface-000" aria-label="Cargando búsqueda" />}>
         <SearchSummary searchParams={searchParams} />
       </Suspense>

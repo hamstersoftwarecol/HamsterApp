@@ -124,10 +124,19 @@
                           "providerId": {
                             "type": "string",
                             "enum": [
-                              "duffel"
-                            ]
+                              "duffel",
+                              "demo"
+                            ],
+                            "description": "'demo' son datos de demostración, no precios reales."
                           },
                           "ownerAirline": {
+                            "type": "string"
+                          },
+                          "ownerAirlineName": {
+                            "type": "string"
+                          },
+                          "ownerLogoUrl": {
+                            "nullable": true,
                             "type": "string"
                           },
                           "totalAmountMinor": {
@@ -138,6 +147,12 @@
                           },
                           "currency": {
                             "type": "string"
+                          },
+                          "passengerCount": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Pasajeros que cubre el total."
                           },
                           "expiresAt": {
                             "type": "string"
@@ -167,6 +182,9 @@
                                       "marketingCarrierName": {
                                         "type": "string"
                                       },
+                                      "operatingCarrierName": {
+                                        "type": "string"
+                                      },
                                       "flightNumber": {
                                         "type": "string"
                                       },
@@ -182,16 +200,29 @@
                                       },
                                       "arrivalAt": {
                                         "type": "string"
+                                      },
+                                      "durationMinutes": {
+                                        "nullable": true,
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "aircraftName": {
+                                        "nullable": true,
+                                        "type": "string"
                                       }
                                     },
                                     "required": [
                                       "marketingCarrier",
                                       "marketingCarrierName",
+                                      "operatingCarrierName",
                                       "flightNumber",
                                       "origin",
                                       "destination",
                                       "departureAt",
-                                      "arrivalAt"
+                                      "arrivalAt",
+                                      "durationMinutes",
+                                      "aircraftName"
                                     ],
                                     "additionalProperties": false
                                   }
@@ -209,8 +240,11 @@
                           "id",
                           "providerId",
                           "ownerAirline",
+                          "ownerAirlineName",
+                          "ownerLogoUrl",
                           "totalAmountMinor",
                           "currency",
+                          "passengerCount",
                           "expiresAt",
                           "priceObservedAt",
                           "itineraries"
@@ -224,8 +258,10 @@
                         "providerId": {
                           "type": "string",
                           "enum": [
-                            "duffel"
-                          ]
+                            "duffel",
+                            "demo"
+                          ],
+                          "description": "'demo' son datos de demostración, no precios reales."
                         },
                         "cached": {
                           "type": "boolean",

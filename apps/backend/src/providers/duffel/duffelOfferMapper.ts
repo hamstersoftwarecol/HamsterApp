@@ -1,22 +1,28 @@
 import type { Offer, OfferSlice, OfferSliceSegment } from '@duffel/api/types';
 
-// Espejo de FlightOffer en packages/core-types. Se unifica cuando el backend consuma core-types (TE-05).
+// Contrato de la API: el backend lo publica en OpenAPI y la web y el móvil lo consumen con core-api-client.
 export type NormalizedSegment = {
   marketingCarrier: string;
   marketingCarrierName: string;
+  operatingCarrierName: string;
   flightNumber: string;
   origin: string;
   destination: string;
   departureAt: string;
   arrivalAt: string;
+  durationMinutes: number | null;
+  aircraftName: string | null;
 };
 
 export type NormalizedFlightOffer = {
   id: string;
-  providerId: 'duffel';
+  providerId: 'duffel' | 'demo';
   ownerAirline: string;
+  ownerAirlineName: string;
+  ownerLogoUrl: string | null;
   totalAmountMinor: number;
   currency: string;
+  passengerCount: number;
   expiresAt: string;
   priceObservedAt: string;
   itineraries: { durationMinutes: number | null; segments: NormalizedSegment[] }[];
@@ -27,15 +33,19 @@ type DuffelSegmentInput = Pick<
   | 'marketing_carrier_flight_number'
   | 'departing_at'
   | 'arriving_at'
+  | 'duration'
 > & {
   marketing_carrier: Pick<OfferSliceSegment['marketing_carrier'], 'iata_code' | 'name'>;
+  operating_carrier: Pick<OfferSliceSegment['operating_carrier'], 'name'>;
+  aircraft: Pick<OfferSliceSegment['aircraft'], 'name'> | null;
   origin: Pick<OfferSliceSegment['origin'], 'iata_code'>;
   destination: Pick<OfferSliceSegment['destination'], 'iata_code'>;
 };
 
 /** Solo los campos que usamos de una oferta de Duffel; una `Offer` completa del SDK es asignable a este tipo. */
 export type DuffelOfferInput = Pick<Offer, 'id' | 'total_amount' | 'total_currency' | 'expires_at'> & {
-  owner: Pick<Offer['owner'], 'iata_code' | 'name'>;
+  owner: Pick<Offer['owner'], 'iata_code' | 'name' | 'logo_symbol_url'>;
+  passengers: unknown[];
   slices: (Pick<OfferSlice, 'duration'> & { segments: DuffelSegmentInput[] })[];
 };
 
@@ -61,19 +71,25 @@ export const parseIsoDurationToMinutes = (duration: string | null): number | nul
 const mapSegment = (segment: DuffelSegmentInput): NormalizedSegment => ({
   marketingCarrier: segment.marketing_carrier.iata_code ?? '??',
   marketingCarrierName: segment.marketing_carrier.name,
+  operatingCarrierName: segment.operating_carrier.name,
   flightNumber: segment.marketing_carrier_flight_number,
   origin: segment.origin.iata_code ?? '???',
   destination: segment.destination.iata_code ?? '???',
   departureAt: segment.departing_at,
   arrivalAt: segment.arriving_at,
+  durationMinutes: parseIsoDurationToMinutes(segment.duration),
+  aircraftName: segment.aircraft?.name ?? null,
 });
 
 export const mapDuffelOffer = (offer: DuffelOfferInput, observedAt: string): NormalizedFlightOffer => ({
   id: offer.id,
   providerId: 'duffel',
   ownerAirline: offer.owner.iata_code ?? offer.owner.name,
+  ownerAirlineName: offer.owner.name,
+  ownerLogoUrl: offer.owner.logo_symbol_url ?? null,
   totalAmountMinor: parseAmountToMinor(offer.total_amount),
   currency: offer.total_currency,
+  passengerCount: offer.passengers.length,
   expiresAt: offer.expires_at,
   priceObservedAt: observedAt,
   itineraries: offer.slices.map((slice) => ({

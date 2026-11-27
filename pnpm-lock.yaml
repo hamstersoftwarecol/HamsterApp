@@ -132,6 +132,9 @@ importers:
       '@expo/vector-icons':
         specifier: ^15.0.2
         version: 15.1.1(expo-font@58.0.12)(react-native@0.88.1(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      '@hamsterapp/core-api-client':
+        specifier: workspace:*
+        version: link:../../packages/core-api-client
       '@hamsterapp/core-places':
         specifier: workspace:*
         version: link:../../packages/core-places
@@ -144,6 +147,9 @@ importers:
       '@hamsterapp/core-utils':
         specifier: workspace:*
         version: link:../../packages/core-utils
+      '@hamsterapp/feature-flight-results':
+        specifier: workspace:*
+        version: link:../../packages/feature-flight-results
       '@hamsterapp/feature-flight-search':
         specifier: workspace:*
         version: link:../../packages/feature-flight-search
@@ -238,6 +244,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@hamsterapp/core-api-client':
+        specifier: workspace:*
+        version: link:../../packages/core-api-client
       '@hamsterapp/core-places':
         specifier: workspace:*
         version: link:../../packages/core-places
@@ -250,6 +259,9 @@ importers:
       '@hamsterapp/core-utils':
         specifier: workspace:*
         version: link:../../packages/core-utils
+      '@hamsterapp/feature-flight-results':
+        specifier: workspace:*
+        version: link:../../packages/feature-flight-results
       '@hamsterapp/feature-flight-search':
         specifier: workspace:*
         version: link:../../packages/feature-flight-search
@@ -331,6 +343,31 @@ importers:
         specifier: workspace:*
         version: link:../core-types
     devDependencies:
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.3
+      vitest:
+        specifier: ^4.1.2
+        version: 4.1.12(@types/node@24.19.4)(@vitest/coverage-v8@4.1.12)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15))
+
+  packages/feature-flight-results:
+    dependencies:
+      '@hamsterapp/core-api-client':
+        specifier: workspace:*
+        version: link:../core-api-client
+      '@hamsterapp/core-places':
+        specifier: workspace:*
+        version: link:../core-places
+      '@hamsterapp/core-utils':
+        specifier: workspace:*
+        version: link:../core-utils
+    devDependencies:
+      '@types/react':
+        specifier: ~19.3.0
+        version: 19.3.3
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
       typescript:
         specifier: ^6.0.2
         version: 6.0.3

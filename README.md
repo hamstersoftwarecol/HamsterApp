@@ -23,6 +23,7 @@ packages/
   core-theme/ Tokens del sistema de diseño Hamster Software
   core-api-client/ Cliente tipado generado desde OpenAPI
   feature-flight-search/ Lógica compartida del buscador
+  feature-flight-results/ Lógica compartida de resultados: orden, filtros, formatos y carga
   platform-ui/ Componentes de React Native
 ```
 
@@ -74,6 +75,10 @@ Busca BOG–MDE, BOG–CTG, CLO–BOG y BOG–MIA para dentro de 3 semanas, y re
 ## API de vuelos (sprint 2)
 
 Copia `apps/backend/.env.example` a `apps/backend/.env` y pon tu token de prueba de Duffel. Sin token, la búsqueda responde 503 y no inventa precios.
+
+Para desarrollar la interfaz sin token, usa `FLIGHT_PROVIDER=demo`: genera vuelos de demostración (solo fuera de producción) y la web y el móvil muestran el aviso "Modo demostración". `.claude/launch.json` ya levanta el backend así.
+
+La web y el móvil leen la URL de la API de `NEXT_PUBLIC_API_URL` y `EXPO_PUBLIC_API_URL` (ver los `.env.example`). En un emulador de Android usa `http://10.0.2.2:4000`.
 
 - Búsqueda: `POST /v1/flights/search` (validación con Zod, caché de 10 minutos, tiempo límite y circuit breaker).
 - Documentación interactiva: `http://localhost:4000/docs` (solo fuera de producción).

@@ -3,7 +3,7 @@ import type { FlightSearchRequest } from './flight-search.schema.js';
 
 /** Contrato común de proveedores (TE-05): agregar uno nuevo no cambia ni el servicio ni el front. */
 export type FlightProvider = {
-  readonly id: 'duffel';
+  readonly id: 'duffel' | 'demo';
   search: (query: FlightSearchRequest) => Promise<NormalizedFlightOffer[]>;
 };
 

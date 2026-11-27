@@ -32,22 +32,30 @@ export const flightSearchRequestSchema = z
 
 export type FlightSearchRequest = z.infer<typeof flightSearchRequestSchema>;
 
+const providerIdSchema = z.enum(['duffel', 'demo']).describe("'demo' son datos de demostración, no precios reales.");
+
 const segmentSchema = z.object({
   marketingCarrier: z.string(),
   marketingCarrierName: z.string(),
+  operatingCarrierName: z.string(),
   flightNumber: z.string(),
   origin: z.string(),
   destination: z.string(),
   departureAt: z.string().describe('Hora local del aeropuerto, ISO 8601 sin zona.'),
   arrivalAt: z.string(),
+  durationMinutes: z.int().nullable(),
+  aircraftName: z.string().nullable(),
 });
 
 export const flightOfferSchema = z.object({
   id: z.string(),
-  providerId: z.literal('duffel'),
+  providerId: providerIdSchema,
   ownerAirline: z.string(),
+  ownerAirlineName: z.string(),
+  ownerLogoUrl: z.string().nullable(),
   totalAmountMinor: z.int().describe('Total de la oferta en unidades menores (centavos) de `currency`, impuestos incluidos.'),
   currency: z.string(),
+  passengerCount: z.int().describe('Pasajeros que cubre el total.'),
   expiresAt: z.string(),
   priceObservedAt: z.string(),
   itineraries: z.array(z.object({ durationMinutes: z.int().nullable(), segments: z.array(segmentSchema) })),
@@ -56,7 +64,7 @@ export const flightOfferSchema = z.object({
 export const flightSearchResponseSchema = z.object({
   offers: z.array(flightOfferSchema),
   meta: z.object({
-    providerId: z.literal('duffel'),
+    providerId: providerIdSchema,
     cached: z.boolean().describe('true si la respuesta salió de la caché (TE-06).'),
     searchedAt: z.string(),
     latencyMs: z.int().describe('Tiempo de la búsqueda en el proveedor; 0 si salió de la caché.'),

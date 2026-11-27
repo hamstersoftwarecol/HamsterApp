@@ -103,12 +103,19 @@ export interface operations {
                     "application/json": {
                         offers: {
                             id: string;
-                            /** @enum {string} */
-                            providerId: "duffel";
+                            /**
+                             * @description 'demo' son datos de demostración, no precios reales.
+                             * @enum {string}
+                             */
+                            providerId: "duffel" | "demo";
                             ownerAirline: string;
+                            ownerAirlineName: string;
+                            ownerLogoUrl: string | null;
                             /** @description Total de la oferta en unidades menores (centavos) de `currency`, impuestos incluidos. */
                             totalAmountMinor: number;
                             currency: string;
+                            /** @description Pasajeros que cubre el total. */
+                            passengerCount: number;
                             expiresAt: string;
                             priceObservedAt: string;
                             itineraries: {
@@ -116,18 +123,24 @@ export interface operations {
                                 segments: {
                                     marketingCarrier: string;
                                     marketingCarrierName: string;
+                                    operatingCarrierName: string;
                                     flightNumber: string;
                                     origin: string;
                                     destination: string;
                                     /** @description Hora local del aeropuerto, ISO 8601 sin zona. */
                                     departureAt: string;
                                     arrivalAt: string;
+                                    durationMinutes: number | null;
+                                    aircraftName: string | null;
                                 }[];
                             }[];
                         }[];
                         meta: {
-                            /** @enum {string} */
-                            providerId: "duffel";
+                            /**
+                             * @description 'demo' son datos de demostración, no precios reales.
+                             * @enum {string}
+                             */
+                            providerId: "duffel" | "demo";
                             /** @description true si la respuesta salió de la caché (TE-06). */
                             cached: boolean;
                             searchedAt: string;
