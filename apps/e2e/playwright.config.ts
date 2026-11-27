@@ -19,10 +19,14 @@ export default defineConfig({
     { name: 'escritorio', use: { ...devices['Desktop Chrome'] } },
     { name: 'celular', use: { ...devices['Pixel 7'] } },
   ],
+  expect: { timeout: 10_000 },
   webServer: {
-    command: `pnpm --filter @hamsterapp/web exec next dev --port ${PORT}`,
+    // En CI se prueba el build de producción: sin compilación en frío por página, igual a lo que se despliega.
+    command: process.env.CI
+      ? `pnpm --filter @hamsterapp/web build && pnpm --filter @hamsterapp/web exec next start --port ${PORT}`
+      : `pnpm --filter @hamsterapp/web exec next dev --port ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: 240_000,
   },
 })
