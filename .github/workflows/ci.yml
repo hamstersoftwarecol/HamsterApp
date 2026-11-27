@@ -38,6 +38,43 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # TE-08: el cliente tipado debe coincidir con la API. Si falla, corre los dos comandos y commitea el resultado.
+      - name: OpenAPI y cliente tipado al día
+        run: |
+          pnpm --filter @hamsterapp/backend openapi:export
+          pnpm --filter @hamsterapp/core-api-client generate
+          git diff --exit-code -- packages/core-api-client
+
+  e2e:
+    name: E2E del buscador web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Instalar Chromium para Playwright
+        run: pnpm --filter @hamsterapp/e2e exec playwright install --with-deps chromium
+
+      - name: Pruebas e2e
+        run: pnpm --filter @hamsterapp/e2e test:e2e
+
+      - name: Reporte de Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/e2e/playwright-report
+          retention-days: 7
+
 # Despliegues (TE-02, pendiente de cuentas):
 # - web     → Vercel: previews por PR y producción con aprobación.
 # - mobile  → EAS Build + EAS Update: builds internos por PR, tiendas con aprobación.

@@ -1,0 +1,11 @@
+{
+  "name": "@hamsterapp/platform-ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./index.ts" },
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": { "@hamsterapp/core-theme": "workspace:*" },
+  "peerDependencies": { "react": ">=19", "react-native": "*" },
+  "devDependencies": { "@types/react": "~19.3.0", "typescript": "^6.0.2" }
+}

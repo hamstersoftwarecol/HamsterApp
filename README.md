@@ -14,10 +14,17 @@ Monorepo con Turborepo y pnpm. Las dependencias solo apuntan hacia abajo: `apps/
 apps/
   web/        Next.js (App Router, Tailwind)
   mobile/     Expo / React Native (Expo Router)
-  backend/    NestJS (API, adaptadores de proveedores)
+  backend/    NestJS (API de vuelos, Duffel, caché, OpenAPI)
+  e2e/        Pruebas e2e con Playwright
 packages/
   core-types/ Contratos de dominio: búsqueda, oferta, precio por proveedor
   core-utils/ Funciones puras: formato de moneda, validación de búsqueda
+  core-places/ Catálogo de aeropuertos, búsqueda y aeropuerto más cercano
+  core-theme/ Tokens del sistema de diseño Hamster Software
+  core-api-client/ Cliente tipado generado desde OpenAPI
+  feature-flight-search/ Lógica compartida del buscador
+  feature-flight-results/ Lógica compartida de resultados: orden, filtros, formatos y carga
+  platform-ui/ Componentes de React Native
 ```
 
 Cada paquete expone su API solo desde `index.ts` (sin imports profundos) y usa exports con nombre. Las únicas excepciones son las rutas de Next.js y Expo Router, que el framework exige con `export default`.
@@ -65,8 +72,32 @@ DUFFEL_ACCESS_TOKEN=duffel_test_xxx pnpm --filter @hamsterapp/backend poc:duffel
 
 Busca BOG–MDE, BOG–CTG, CLO–BOG y BOG–MIA para dentro de 3 semanas, y reporta las ofertas, la latencia, las aerolíneas y la oferta más barata. El adaptador está en `apps/backend/src/providers/duffel/`.
 
+## API de vuelos (sprint 2)
+
+Copia `apps/backend/.env.example` a `apps/backend/.env` y pon tu token de prueba de Duffel. Sin token, la búsqueda responde 503 y no inventa precios.
+
+Para desarrollar la interfaz sin token, usa `FLIGHT_PROVIDER=demo`: genera vuelos de demostración (solo fuera de producción) y la web y el móvil muestran el aviso "Modo demostración". `.claude/launch.json` ya levanta el backend así.
+
+La web y el móvil leen la URL de la API de `NEXT_PUBLIC_API_URL` y `EXPO_PUBLIC_API_URL` (ver los `.env.example`). En un emulador de Android usa `http://10.0.2.2:4000`.
+
+- Búsqueda: `POST /v1/flights/search` (validación con Zod, caché de 10 minutos, tiempo límite y circuit breaker).
+- Documentación interactiva: `http://localhost:4000/docs` (solo fuera de producción).
+- Cliente tipado para web y móvil: `packages/core-api-client`. Si cambias la API, regenéralo y commitea el resultado (la CI lo exige):
+
+```bash
+pnpm --filter @hamsterapp/backend openapi:export && pnpm --filter @hamsterapp/core-api-client generate
+```
+
+## Pruebas e2e
+
+Playwright prueba el buscador web en escritorio y celular. Levanta su propio servidor en el puerto 3100; con la web ya corriendo en el 3000, puedes reutilizarla:
+
+```bash
+E2E_WEB_PORT=3000 pnpm --filter @hamsterapp/e2e test:e2e
+```
+
 ## Notas
 
 - `.npmrc` usa `node-linker=hoisted`, que Expo necesita en monorepos con pnpm.
-- El backend todavía no consume `packages/core-*`. Compila con `nodenext`, y se conectará al definir TE-05, la capa de proveedores.
+- El backend no importa los paquetes `core-*`: su contrato se publica como OpenAPI y la web y el móvil lo consumen con `core-api-client`.
 - CI: `.github/workflows/ci.yml` corre lint, typecheck, test y build en cada PR. Los despliegues (Vercel, EAS y la nube del backend) se agregan cuando existan las cuentas.

@@ -7,14 +7,19 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "@hamsterapp/core-utils": "workspace:*",
-    "@hamsterapp/core-types": "workspace:*"
+    "@hamsterapp/core-types": "workspace:*",
+    "@hamsterapp/core-places": "workspace:*",
+    "@hamsterapp/core-theme": "workspace:*",
+    "@hamsterapp/feature-flight-search": "workspace:*",
+    "@hamsterapp/core-api-client": "workspace:*",
+    "@hamsterapp/feature-flight-results": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

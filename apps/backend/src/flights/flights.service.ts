@@ -1,0 +1,83 @@
+import { CACHE_MANAGER, type Cache } from '@nestjs/cache-manager';
+import {
+  GatewayTimeoutException,
+  Inject,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { CircuitOpenError, ResilienceService, ResilienceTimeoutError, type ResiliencePolicy } from '@nestjs/resilience';
+import { FLIGHT_PROVIDER, ProviderNotConfiguredError, type FlightProvider } from './flight-provider.js';
+import type { FlightSearchRequest, FlightSearchResponse } from './flight-search.schema.js';
+
+export const DUFFEL_RESILIENCE_PRESET = 'duffel';
+const DEFAULT_CACHE_TTL_MS = 10 * 60_000;
+
+type CachedSearch = Pick<FlightSearchResponse, 'offers'> & { searchedAt: string };
+
+/** Clave estable: la misma búsqueda produce la misma clave sin importar el orden de los campos. */
+export const flightSearchCacheKey = ({ tripType, legs, passengers, cabin }: FlightSearchRequest): string =>
+  [
+    'flights:v1',
+    tripType,
+    legs.map((leg) => `${leg.origin}-${leg.destination}-${leg.date}`).join('|'),
+    `${passengers.adults}-${passengers.children}-${passengers.infants}`,
+    cabin,
+  ].join(':');
+
+@Injectable()
+export class FlightsService {
+  private readonly logger = new Logger(FlightsService.name);
+  private readonly policy: ResiliencePolicy;
+  private readonly cacheTtlMs: number;
+
+  constructor(
+    @Inject(FLIGHT_PROVIDER) private readonly provider: FlightProvider,
+    @Inject(CACHE_MANAGER) private readonly cache: Cache,
+    @Inject(ResilienceService) resilience: ResilienceService,
+    @Inject(ConfigService) config: ConfigService,
+  ) {
+    this.policy = resilience.preset(DUFFEL_RESILIENCE_PRESET);
+    this.cacheTtlMs = Number(config.get('FLIGHT_SEARCH_CACHE_TTL_MS') ?? DEFAULT_CACHE_TTL_MS);
+  }
+
+  async search(query: FlightSearchRequest): Promise<FlightSearchResponse> {
+    const key = flightSearchCacheKey(query);
+    const cached = await this.cache.get<CachedSearch>(key);
+    if (cached) {
+      return { offers: cached.offers, meta: { providerId: this.provider.id, cached: true, searchedAt: cached.searchedAt, latencyMs: 0 } };
+    }
+
+    const startedAt = performance.now();
+    const offers = await this.searchProvider(query);
+    const latencyMs = Math.round(performance.now() - startedAt);
+    const searchedAt = new Date().toISOString();
+    await this.cache.set(key, { offers, searchedAt } satisfies CachedSearch, this.cacheTtlMs);
+    this.logger.log(`Búsqueda ${key}: ${offers.length} ofertas en ${latencyMs} ms`);
+
+    return { offers, meta: { providerId: this.provider.id, cached: false, searchedAt, latencyMs } };
+  }
+
+  private async searchProvider(query: FlightSearchRequest) {
+    try {
+      return await this.policy.execute(() => this.provider.search(query), { source: 'FlightsService.search' });
+    } catch (error) {
+      throw this.toHttpError(error);
+    }
+  }
+
+  private toHttpError(error: unknown) {
+    if (error instanceof ProviderNotConfiguredError) {
+      return new ServiceUnavailableException('El proveedor de vuelos no está configurado. Falta DUFFEL_ACCESS_TOKEN.');
+    }
+    if (error instanceof CircuitOpenError) {
+      return new ServiceUnavailableException('El proveedor de vuelos tiene fallas. Intenta de nuevo en unos segundos.');
+    }
+    if (error instanceof ResilienceTimeoutError) {
+      return new GatewayTimeoutException('Las aerolíneas tardaron demasiado en responder. Intenta de nuevo.');
+    }
+    this.logger.error('Error del proveedor de vuelos', error instanceof Error ? error.stack : String(error));
+    return new ServiceUnavailableException('No pudimos consultar las aerolíneas. Intenta de nuevo.');
+  }
+}

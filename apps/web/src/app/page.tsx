@@ -1,21 +1,23 @@
-import { formatMoney } from "@hamsterapp/core-utils";
+import { FlightSearchForm } from "@/components/FlightSearch";
+import { Suspense } from "react";
 
 // Next.js exige export default en las páginas del App Router; es la única excepción a la regla de exports con nombre.
 export default function Home() {
-  const samplePrice = formatMoney({ amountMinor: 45_990_000, currency: "COP" });
-
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col justify-center gap-6 px-4 py-16">
-      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-zinc-500">Sprint 0</p>
-      <h1 className="text-5xl font-extrabold lowercase tracking-tight">
-        hamster<span className="text-[#1E5BFF]">app</span>
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16 pt-10 sm:pt-14">
+      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-ink-secondary">Vuelos en pesos colombianos</p>
+      <h1 className="mt-3 max-w-3xl text-4xl font-extrabold tracking-tight text-balance sm:text-5xl">
+        Encuentra tu vuelo y cómpralo aquí mismo.
       </h1>
-      <p className="max-w-prose text-lg text-zinc-600 dark:text-zinc-300">
-        Busca, compara y compra vuelos en pesos colombianos. El buscador llega en el sprint 1.
+      <p className="mt-3 max-w-2xl text-lg text-ink-secondary">
+        Precios en vivo de las aerolíneas, con impuestos incluidos y pago con tarjeta, PSE o Nequi.
       </p>
-      <p className="text-sm text-zinc-500">
-        Ejemplo de formato de precio (TE-07): <span className="font-mono">{samplePrice}</span>
-      </p>
+      <div className="mt-8">
+        {/* El formulario usa la fecha de hoy del dispositivo; Suspense evita congelarla en el prerender. */}
+        <Suspense fallback={<div className="h-56 animate-pulse rounded-lg border border-line bg-surface-000" aria-label="Cargando buscador" />}>
+          <FlightSearchForm />
+        </Suspense>
+      </div>
     </main>
   );
 }

@@ -1,36 +1,46 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
-import { DarkTheme, DefaultTheme, ThemeProvider, Tabs } from 'expo-router'
-import type { ComponentProps } from 'react'
+import {
+  Montserrat_400Regular,
+  Montserrat_500Medium,
+  Montserrat_600SemiBold,
+  Montserrat_700Bold,
+  Montserrat_800ExtraBold,
+  useFonts,
+} from '@expo-google-fonts/montserrat'
+import { useThemeColors } from '@hamsterapp/platform-ui'
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router'
+import * as SplashScreen from 'expo-splash-screen'
+import { useEffect } from 'react'
 import { useColorScheme } from 'react-native'
 
-type IconName = ComponentProps<typeof Ionicons>['name']
+void SplashScreen.preventAutoHideAsync()
 
-const TABS: { name: string; title: string; icon: IconName }[] = [
-  { name: 'index', title: 'Buscar', icon: 'search' },
-  { name: 'explorar', title: 'Explorar', icon: 'compass-outline' },
-  { name: 'trips', title: 'Trips', icon: 'airplane-outline' },
-  { name: 'alertas', title: 'Alertas', icon: 'notifications-outline' },
-  { name: 'perfil', title: 'Perfil', icon: 'person-circle-outline' },
-]
-
-// Navegación por pestañas de HU-280. Expo Router exige export default en las rutas.
+// Stack raíz: las pestañas van en (tabs) y los resultados se apilan encima. Expo Router exige export default.
 export default function RootLayout() {
   const colorScheme = useColorScheme()
+  const theme = useThemeColors()
+  const [fontsLoaded, fontError] = useFonts({
+    Montserrat_400Regular,
+    Montserrat_500Medium,
+    Montserrat_600SemiBold,
+    Montserrat_700Bold,
+    Montserrat_800ExtraBold,
+  })
+  const ready = fontsLoaded || Boolean(fontError)
+
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync()
+  }, [ready])
+
+  if (!ready) return null
+
+  const navigationTheme = colorScheme === 'dark' ? DarkTheme : DefaultTheme
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Tabs screenOptions={{ tabBarActiveTintColor: '#1E5BFF', headerShown: false }}>
-        {TABS.map((tab) => (
-          <Tabs.Screen
-            key={tab.name}
-            name={tab.name}
-            options={{
-              title: tab.title,
-              tabBarIcon: ({ color, size }) => <Ionicons name={tab.icon} size={size} color={typeof color === 'string' ? color : undefined} />,
-            }}
-          />
-        ))}
-      </Tabs>
+    <ThemeProvider value={{ ...navigationTheme, colors: { ...navigationTheme.colors, background: theme.surface100 } }}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="vuelos" />
+      </Stack>
     </ThemeProvider>
   )
 }

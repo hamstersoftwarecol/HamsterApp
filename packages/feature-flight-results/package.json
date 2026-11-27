@@ -1,0 +1,27 @@
+{
+  "name": "@hamsterapp/feature-flight-results",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hamsterapp/core-api-client": "workspace:*",
+    "@hamsterapp/core-places": "workspace:*",
+    "@hamsterapp/core-utils": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2",
+    "@types/react": "~19.3.0",
+    "react": "19.3.0"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  }
+}

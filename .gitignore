@@ -12,3 +12,5 @@ coverage/
 ios/
 android/
 *.tsbuildinfo
+test-results/
+playwright-report/

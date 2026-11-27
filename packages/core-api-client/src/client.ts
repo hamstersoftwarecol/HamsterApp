@@ -1,0 +1,43 @@
+import createClient from 'openapi-fetch'
+import type { paths } from './schema'
+
+type SearchOperation = paths['/v1/flights/search']['post']
+
+export type FlightSearchBody = SearchOperation['requestBody']['content']['application/json']
+export type FlightSearchResult = SearchOperation['responses']['200']['content']['application/json']
+export type ApiFlightOffer = FlightSearchResult['offers'][number]
+
+/** Error de la API con el mensaje en español que ya devuelve el backend. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
+const messageFrom = (body: unknown): string => {
+  if (body && typeof body === 'object' && 'message' in body) {
+    const { message } = body as { message: unknown }
+    if (Array.isArray(message)) return message.join(' ')
+    if (typeof message === 'string') return message
+  }
+  return 'No pudimos completar la búsqueda. Intenta de nuevo.'
+}
+
+/** Cliente tipado de la API de HamsterApp (TE-08). Los tipos salen de openapi.json, generado por el backend. */
+export const createHamsterApiClient = (baseUrl: string) => {
+  const client = createClient<paths>({ baseUrl })
+
+  return {
+    searchFlights: async (body: FlightSearchBody, signal?: AbortSignal): Promise<FlightSearchResult> => {
+      const { data, error, response } = await client.POST('/v1/flights/search', { body, signal })
+      if (!data) throw new ApiError(response.status, messageFrom(error))
+      return data
+    },
+  }
+}
+
+export type HamsterApiClient = ReturnType<typeof createHamsterApiClient>

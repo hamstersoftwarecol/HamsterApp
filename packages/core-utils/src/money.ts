@@ -1,13 +1,17 @@
-import type { CurrencyCode, Money } from '@hamsterapp/core-types'
+import type { Money } from '@hamsterapp/core-types'
 
-const MINOR_UNITS: Record<CurrencyCode, number> = { COP: 100, USD: 100, MXN: 100 }
-const DISPLAY_DECIMALS: Record<CurrencyCode, number> = { COP: 0, USD: 2, MXN: 2 }
+/** Decimales en pantalla por moneda; las que no aparecen usan 2. COP no usa decimales (TE-07). */
+const DISPLAY_DECIMALS: Record<string, number> = { COP: 0, CLP: 0, JPY: 0 }
 
-/** Formatea un precio para mostrar: COP sin decimales y con separador de miles (TE-07). */
-export const formatMoney = ({ amountMinor, currency }: Money, locale = 'es-CO'): string =>
-  new Intl.NumberFormat(locale, {
+type AnyMoney = Pick<Money, 'amountMinor'> & { currency: string }
+
+/** Formatea un precio para mostrar. El monto viene en unidades menores (centavos). */
+export const formatMoney = ({ amountMinor, currency }: AnyMoney, locale = 'es-CO'): string => {
+  const decimals = DISPLAY_DECIMALS[currency] ?? 2
+  return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency,
-    minimumFractionDigits: DISPLAY_DECIMALS[currency],
-    maximumFractionDigits: DISPLAY_DECIMALS[currency],
-  }).format(amountMinor / MINOR_UNITS[currency])
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(amountMinor / 100)
+}
