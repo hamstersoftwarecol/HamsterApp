@@ -1,20 +1,25 @@
-import { createHamsterApiClient, type OfferDetail } from '@hamsterapp/core-api-client'
+import { type OfferDetail } from '@hamsterapp/core-api-client'
 import { formatMoney } from '@hamsterapp/core-utils'
 import {
   CHECKOUT_MESSAGES,
   PASSENGER_TYPE_LABELS,
+  buildCreateOrderBody,
   isInternationalTrip,
   lastTravelDate,
   priceChange,
   useCheckoutForm,
   useOfferCountdown,
   useOfferDetail,
+  usePlaceOrder,
   type PassengerDraft,
   type PassengerErrors,
 } from '@hamsterapp/feature-checkout'
+import { apiClient } from '@/lib/apiClient'
 import { cityName, describeFare, formatTime } from '@hamsterapp/feature-flight-results'
 import { localToday } from '@hamsterapp/feature-flight-search'
 import { Button, Card, FONTS, Field, SegmentedControl, useThemeColors, type ThemeColors } from '@hamsterapp/platform-ui'
+import { router } from 'expo-router'
+import * as WebBrowser from 'expo-web-browser'
 import { useMemo, useState, type ReactNode } from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -22,7 +27,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { DatePickerModal } from '@/components/FlightSearch/components/DatePickerModal'
 import { formatShortDate } from '@/components/FlightSearch/hooks/dates'
 
-const apiClient = createHamsterApiClient(process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000')
 const money = (amountMinor: number, currency: string) => formatMoney({ amountMinor, currency })
 
 type CheckoutViewProps = {
@@ -94,12 +98,21 @@ const CheckoutForm = ({ detail, seenTotalMinor, passengerCounts, onBack }: { det
   const countdown = useOfferCountdown(offer.expiresAt)
   const change = priceChange(seenTotalMinor, offer.totalAmountMinor)
   const [priceAccepted, setPriceAccepted] = useState(!change.changed)
-  const [readyForPayment, setReadyForPayment] = useState(false)
+  const { place, placing, error: orderError } = usePlaceOrder(apiClient)
   const [datePickerFor, setDatePickerFor] = useState<string | null>(null)
   const fare = describeFare(offer)
   const expired = countdown?.state === 'expired'
   const locked = !priceAccepted || expired
   const pickingPassenger = form.passengers.find((passenger) => passenger.id === datePickerFor)
+
+  /** Crea la orden, abre el checkout de Wompi en el navegador de la app y, al cerrarlo, muestra el estado del pago. */
+  const pay = async () => {
+    if (placing || !form.submit()) return
+    const order = await place(buildCreateOrderBody(offer.id, form.passengers, form.contact))
+    if (!order?.checkoutUrl) return
+    await WebBrowser.openBrowserAsync(order.checkoutUrl, { presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET })
+    router.replace({ pathname: '/confirmacion', params: { referencia: order.reference } })
+  }
 
   return (
     <View style={styles.stack}>
@@ -111,7 +124,7 @@ const CheckoutForm = ({ detail, seenTotalMinor, passengerCounts, onBack }: { det
       ) : null}
       {offer.providerId === 'demo' ? (
         <Notice title="Modo demostración">
-          <Text style={[styles.body, { color: theme.inkSecondary }]}>Esta tarifa es de demostración: no es un precio real y no se puede comprar.</Text>
+          <Text style={[styles.body, { color: theme.inkSecondary }]}>Tarifa y pago de demostración: no es un precio real y no se cobra dinero.</Text>
         </Notice>
       ) : null}
       {expired ? (
@@ -172,8 +185,8 @@ const CheckoutForm = ({ detail, seenTotalMinor, passengerCounts, onBack }: { det
 
       <Card>
         <Text style={[styles.cardTitle, { color: theme.ink }]}>Contacto</Text>
-        <Text style={[styles.small, { color: theme.inkSecondary }]}>No necesitas crear una cuenta: te enviamos la confirmación a este correo.</Text>
-        <LabeledInput label="Correo" value={form.contact.email} error={form.errors.contact.email} editable={!locked} keyboardType="email-address" autoComplete="email" textContentType="emailAddress" theme={theme} onChange={(email) => form.updateContact({ email })} />
+        <Text style={[styles.small, { color: theme.inkSecondary }]}>No necesitas crear una cuenta: usamos este correo para tu compra.</Text>
+        <LabeledInput label="Correo" value={form.contact.email} error={form.errors.contact.email} editable={!locked} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" theme={theme} onChange={(email) => form.updateContact({ email })} />
         <LabeledInput label="Celular" value={form.contact.phone} error={form.errors.contact.phone} editable={!locked} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" theme={theme} onChange={(phone) => form.updateContact({ phone })} />
       </Card>
 
@@ -182,7 +195,7 @@ const CheckoutForm = ({ detail, seenTotalMinor, passengerCounts, onBack }: { det
           <Text style={[styles.body, { color: theme.ink }]}>
             Tiquetes ({offer.passengerCount === 1 ? '1 pasajero' : `${offer.passengerCount} pasajeros`}), impuestos y tasas
           </Text>
-          <Text style={[styles.amount, { color: theme.ink }]}>{money(pricing.offerTotalMinor, pricing.currency)}</Text>
+          <Text style={[styles.amount, { color: theme.ink }]}>{money(pricing.airfareMinor, pricing.currency)}</Text>
         </View>
         {pricing.serviceFeeMinor > 0 ? (
           <View style={styles.row}>
@@ -194,6 +207,11 @@ const CheckoutForm = ({ detail, seenTotalMinor, passengerCounts, onBack }: { det
           <Text style={[styles.total, { color: theme.ink }]}>Total</Text>
           <Text style={[styles.total, { color: theme.ink }]}>{money(pricing.totalMinor, pricing.currency)}</Text>
         </View>
+        {pricing.offerCurrency !== 'COP' ? (
+          <Text style={[styles.small, { color: theme.inkSecondary }]}>
+            La aerolínea cobra {money(pricing.offerTotalMinor, pricing.offerCurrency)}; lo convertimos a pesos con una tasa de {money(Math.round(pricing.fxRate * 100), 'COP')} por {pricing.offerCurrency} más {pricing.fxMarginPercent}% de margen cambiario.
+          </Text>
+        ) : null}
         <Pressable accessibilityRole="switch" accessibilityState={{ checked: form.acceptedTerms, disabled: locked }} disabled={locked} onPress={() => form.setAcceptedTerms(!form.acceptedTerms)} style={styles.terms}>
           <Switch value={form.acceptedTerms} onValueChange={form.setAcceptedTerms} disabled={locked} trackColor={{ true: theme.brand, false: theme.border }} />
           <Text style={[styles.small, styles.termsText, { color: theme.ink }]}>
@@ -201,10 +219,12 @@ const CheckoutForm = ({ detail, seenTotalMinor, passengerCounts, onBack }: { det
           </Text>
         </Pressable>
         {form.errors.terms ? <Text style={[styles.small, { color: theme.dangerInk }]}>{form.errors.terms}</Text> : null}
-        <Button label="Continuar al pago" disabled={locked} onPress={() => setReadyForPayment(form.submit())} />
-        {readyForPayment ? (
-          <Notice title="Tus datos están listos">
-            <Text style={[styles.body, { color: theme.inkSecondary }]}>El pago con tarjeta, PSE y Nequi llega en el próximo sprint. Todavía no se cobra ni se reserva nada.</Text>
+        <Button label={placing ? 'Preparando el pago…' : `Pagar ${money(pricing.totalMinor, pricing.currency)}`} disabled={locked || placing} onPress={() => void pay()} />
+        <Text style={[styles.small, { color: theme.inkSecondary }]}>Pagas en Wompi con tarjeta, PSE o Nequi. HamsterApp no ve ni guarda los datos de tu tarjeta.</Text>
+        {orderError ? (
+          <Notice tone="warning" title={orderError.offerGone ? 'Esta tarifa ya no está disponible' : 'No pudimos iniciar el pago'}>
+            <Text style={[styles.body, { color: theme.inkSecondary }]}>{orderError.message}</Text>
+            {orderError.offerGone ? <Button label="Volver a los resultados" onPress={onBack} /> : null}
           </Notice>
         ) : null}
         <Text style={[styles.small, { color: theme.inkSecondary }]}>HamsterApp vende el tiquete como agencia de viajes; la aerolínea opera el vuelo.</Text>

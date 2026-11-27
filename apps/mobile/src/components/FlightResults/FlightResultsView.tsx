@@ -1,4 +1,5 @@
-import { createHamsterApiClient, type FlightSearchBody } from '@hamsterapp/core-api-client'
+import { apiClient } from '@/lib/apiClient'
+import { type FlightSearchBody } from '@hamsterapp/core-api-client'
 import { formatMoney } from '@hamsterapp/core-utils'
 import {
   NO_FILTERS,
@@ -29,7 +30,6 @@ import { FiltersModal } from './components/FiltersModal'
 import { OfferCard } from './components/OfferCard'
 
 // En el simulador de iOS, localhost es el Mac. En un emulador de Android usa EXPO_PUBLIC_API_URL=http://10.0.2.2:4000.
-const apiClient = createHamsterApiClient(process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000')
 
 const Notice = ({ title, children, tone = 'info' }: { title: string; children?: ReactNode; tone?: 'info' | 'warning' }) => {
   const theme = useThemeColors()

@@ -3,12 +3,14 @@
 import type { OfferDetail } from "@hamsterapp/core-api-client";
 import { formatMoney } from "@hamsterapp/core-utils";
 import {
+  buildCreateOrderBody,
   isInternationalTrip,
   lastTravelDate,
   priceChange,
   useCheckoutForm,
   useOfferCountdown,
   useOfferDetail,
+  usePlaceOrder,
 } from "@hamsterapp/feature-checkout";
 import { cityName, describeFare, formatTime } from "@hamsterapp/feature-flight-results";
 import { localToday } from "@hamsterapp/feature-flight-search";
@@ -83,13 +85,16 @@ const CheckoutForm = ({ detail, seenTotalMinor, backHref, passengerCounts }: { d
   const countdown = useOfferCountdown(offer.expiresAt);
   const change = priceChange(seenTotalMinor, offer.totalAmountMinor);
   const [priceAccepted, setPriceAccepted] = useState(!change.changed);
-  const [readyForPayment, setReadyForPayment] = useState(false);
+  const { place, placing, error: orderError } = usePlaceOrder(apiClient);
   const fare = describeFare(offer);
   const expired = countdown?.state === "expired";
 
-  const handleSubmit = (event: FormEvent) => {
+  /** Crea la orden y lleva al checkout de Wompi (o a la página de demostración). */
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    setReadyForPayment(form.submit());
+    if (placing || !form.submit()) return;
+    const order = await place(buildCreateOrderBody(offer.id, form.passengers, form.contact));
+    if (order?.checkoutUrl) window.location.assign(order.checkoutUrl);
   };
 
   return (
@@ -109,7 +114,7 @@ const CheckoutForm = ({ detail, seenTotalMinor, backHref, passengerCounts }: { d
         )}
 
         {offer.providerId === "demo" && (
-          <Notice title="Modo demostración">Esta tarifa es de demostración: no es un precio real y no se puede comprar.</Notice>
+          <Notice title="Modo demostración">Tarifa y pago de demostración: no es un precio real y no se cobra dinero.</Notice>
         )}
 
         {expired && (
@@ -155,7 +160,7 @@ const CheckoutForm = ({ detail, seenTotalMinor, backHref, passengerCounts }: { d
 
           <fieldset className="rounded-lg border border-line bg-surface-000 p-4 sm:p-5">
             <legend className="px-1 font-bold">Contacto</legend>
-            <p className="mb-4 text-sm text-ink-secondary">No necesitas crear una cuenta: te enviamos la confirmación a este correo.</p>
+            <p className="mb-4 text-sm text-ink-secondary">No necesitas crear una cuenta: usamos este correo para tu compra.</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <ContactField label="Correo" type="email" autoComplete="email" value={form.contact.email} error={form.errors.contact.email} onChange={(email) => form.updateContact({ email })} />
               <ContactField label="Celular" type="tel" autoComplete="tel" value={form.contact.phone} error={form.errors.contact.phone} onChange={(phone) => form.updateContact({ phone })} />
@@ -193,7 +198,7 @@ const CheckoutForm = ({ detail, seenTotalMinor, backHref, passengerCounts }: { d
           <dl className="space-y-2 border-t border-line pt-4 text-sm tabular-nums">
             <div className="flex justify-between">
               <dt>Tiquetes ({offer.passengerCount === 1 ? "1 pasajero" : `${offer.passengerCount} pasajeros`}), impuestos y tasas</dt>
-              <dd>{money(pricing.offerTotalMinor, pricing.currency)}</dd>
+              <dd>{money(pricing.airfareMinor, pricing.currency)}</dd>
             </div>
             {pricing.serviceFeeMinor > 0 && (
               <div className="flex justify-between">
@@ -205,6 +210,12 @@ const CheckoutForm = ({ detail, seenTotalMinor, backHref, passengerCounts }: { d
               <dt>Total</dt>
               <dd>{money(pricing.totalMinor, pricing.currency)}</dd>
             </div>
+            {pricing.offerCurrency !== "COP" && (
+              <p className="text-xs text-ink-secondary">
+                La aerolínea cobra {money(pricing.offerTotalMinor, pricing.offerCurrency)}; lo convertimos a pesos con una tasa de{" "}
+                {money(Math.round(pricing.fxRate * 100), "COP")} por {pricing.offerCurrency} más {pricing.fxMarginPercent}% de margen cambiario. Pagas en pesos colombianos.
+              </p>
+            )}
           </dl>
 
           <label className="flex items-start gap-3 text-sm">
@@ -223,13 +234,22 @@ const CheckoutForm = ({ detail, seenTotalMinor, backHref, passengerCounts }: { d
 
           <button
             type="submit"
-            disabled={!priceAccepted || expired}
+            disabled={!priceAccepted || expired || placing}
+            aria-busy={placing}
             className="w-full rounded-md bg-brand px-5 py-3 font-semibold text-brand-on transition hover:brightness-110 disabled:opacity-40"
           >
-            Continuar al pago
+            {placing ? "Preparando el pago…" : `Pagar ${money(pricing.totalMinor, pricing.currency)}`}
           </button>
-          {readyForPayment && (
-            <Notice title="Tus datos están listos">El pago con tarjeta, PSE y Nequi llega en el próximo sprint. Todavía no se cobra ni se reserva nada.</Notice>
+          <p className="text-xs text-ink-secondary">Pagas en Wompi con tarjeta, PSE o Nequi. HamsterApp no ve ni guarda los datos de tu tarjeta.</p>
+          {orderError && (
+            <Notice tone="warning" title={orderError.offerGone ? "Esta tarifa ya no está disponible" : "No pudimos iniciar el pago"}>
+              <p>{orderError.message}</p>
+              {orderError.offerGone && (
+                <Link href={backHref} className="mt-2 inline-block font-semibold text-brand hover:underline">
+                  Volver a los resultados
+                </Link>
+              )}
+            </Notice>
           )}
           <p className="text-xs text-ink-secondary">HamsterApp vende el tiquete como agencia de viajes; la aerolínea opera el vuelo.</p>
         </div>

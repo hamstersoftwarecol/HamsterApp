@@ -2,6 +2,7 @@ import type { Duffel } from '@duffel/api';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { mapDuffelOffer } from '../providers/duffel/duffelOfferMapper.js';
+import { buildDuffelOrderRequest, type CreateProviderOrderInput } from '../providers/duffel/duffelOrderRequest.js';
 import { createDuffelClient, searchDuffelFlights } from '../providers/duffel/searchDuffelFlights.js';
 import { ProviderNotConfiguredError, type FlightProvider } from './flight-provider.js';
 import type { FlightSearchRequest } from './flight-search.schema.js';
@@ -31,6 +32,11 @@ export class DuffelFlightProvider implements FlightProvider {
       if (isNotFound(error)) return null;
       throw error;
     }
+  }
+
+  async createOrder(input: CreateProviderOrderInput) {
+    const { data } = await this.getClient().orders.create(buildDuffelOrderRequest(input));
+    return { providerOrderId: data.id, bookingReference: data.booking_reference };
   }
 
   private getClient(): Duffel {

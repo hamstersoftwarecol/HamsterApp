@@ -16,5 +16,6 @@ export const selectFlightProvider = (config: ConfigService): FlightProvider => {
 @Module({
   controllers: [FlightsController],
   providers: [FlightsService, { provide: FLIGHT_PROVIDER, useFactory: selectFlightProvider, inject: [ConfigService] }],
+  exports: [FlightsService, FLIGHT_PROVIDER],
 })
 export class FlightsModule {}

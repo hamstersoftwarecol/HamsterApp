@@ -33,6 +33,8 @@ export type NormalizedFlightOffer = {
   totalAmountMinor: number;
   currency: string;
   passengerCount: number;
+  /** Pasajeros de la oferta con el id que Duffel exige para crear la orden (TE-20). */
+  passengers: { id: string; type: 'adult' | 'child' | 'infant' }[];
   expiresAt: string;
   priceObservedAt: string;
   conditions: { refundBeforeDeparture: FareCondition; changeBeforeDeparture: FareCondition };
@@ -59,7 +61,7 @@ type DuffelConditionInput = { allowed: boolean; penalty_amount: string | null; p
 /** Solo los campos que usamos de una oferta de Duffel; una `Offer` completa del SDK es asignable a este tipo. */
 export type DuffelOfferInput = Pick<Offer, 'id' | 'total_amount' | 'total_currency' | 'expires_at'> & {
   owner: Pick<Offer['owner'], 'iata_code' | 'name' | 'logo_symbol_url'>;
-  passengers: unknown[];
+  passengers: { id?: string; type?: string | null; age?: number | null }[];
   conditions?: { refund_before_departure?: DuffelConditionInput; change_before_departure?: DuffelConditionInput };
   slices: (Pick<OfferSlice, 'duration'> & { fare_brand_name?: string | null; segments: DuffelSegmentInput[] })[];
 };
@@ -96,6 +98,14 @@ const mapSegment = (segment: DuffelSegmentInput): NormalizedSegment => ({
   aircraftName: segment.aircraft?.name ?? null,
 });
 
+/** Duffel marca a los adultos con type y a los menores con age: menos de 2 años es bebé. */
+const passengerTypeOf = ({ type, age }: { type?: string | null; age?: number | null }): 'adult' | 'child' | 'infant' => {
+  if (type === 'adult') return 'adult';
+  if (type === 'infant_without_seat' || (age !== null && age !== undefined && age < 2)) return 'infant';
+  if (type === 'child' || (age !== null && age !== undefined && age < 12)) return 'child';
+  return 'adult';
+};
+
 const mapCondition = (condition: DuffelConditionInput | undefined): FareCondition =>
   condition
     ? {
@@ -123,6 +133,10 @@ export const mapDuffelOffer = (offer: DuffelOfferInput, observedAt: string): Nor
   totalAmountMinor: parseAmountToMinor(offer.total_amount),
   currency: offer.total_currency,
   passengerCount: offer.passengers.length,
+  passengers: offer.passengers.map((passenger, index) => ({
+    id: passenger.id ?? `pasajero_${index + 1}`,
+    type: passengerTypeOf(passenger),
+  })),
   expiresAt: offer.expires_at,
   priceObservedAt: observedAt,
   conditions: {

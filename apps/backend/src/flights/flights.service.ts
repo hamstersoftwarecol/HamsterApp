@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CircuitOpenError, ResilienceService, ResilienceTimeoutError, type ResiliencePolicy } from '@nestjs/resilience';
+import { quoteInCop, readCopQuoteConfig, UnsupportedCurrencyError, type CopQuoteConfig } from '../pricing/cop-quote.js';
 import { FLIGHT_PROVIDER, ProviderNotConfiguredError, type FlightProvider } from './flight-provider.js';
 import type { FlightSearchRequest, FlightSearchResponse, OfferDetailResponse } from './flight-search.schema.js';
 
@@ -32,7 +33,7 @@ export class FlightsService {
   private readonly logger = new Logger(FlightsService.name);
   private readonly policy: ResiliencePolicy;
   private readonly cacheTtlMs: number;
-  private readonly serviceFeeMinor: number;
+  private readonly quoteConfig: CopQuoteConfig;
 
   constructor(
     @Inject(FLIGHT_PROVIDER) private readonly provider: FlightProvider,
@@ -42,8 +43,8 @@ export class FlightsService {
   ) {
     this.policy = resilience.preset(DUFFEL_RESILIENCE_PRESET);
     this.cacheTtlMs = Number(config.get('FLIGHT_SEARCH_CACHE_TTL_MS') ?? DEFAULT_CACHE_TTL_MS);
-    // Cargo de servicio de HamsterApp en unidades menores de la moneda de la oferta. Se reemplaza por HU-220.
-    this.serviceFeeMinor = Math.max(0, Math.round(Number(config.get('SERVICE_FEE_MINOR') ?? 0)) || 0);
+    // Tasa, margen y cargo de servicio en pesos (TE-25). El cargo se reemplaza por HU-220.
+    this.quoteConfig = readCopQuoteConfig((key) => config.get<string>(key));
   }
 
   async search(query: FlightSearchRequest): Promise<FlightSearchResponse> {
@@ -74,16 +75,21 @@ export class FlightsService {
     if (!offer) {
       throw new GoneException('Esta oferta ya no está disponible. Vuelve a los resultados para ver precios actualizados.');
     }
-    return {
-      offer,
-      pricing: {
-        offerTotalMinor: offer.totalAmountMinor,
-        serviceFeeMinor: this.serviceFeeMinor,
-        totalMinor: offer.totalAmountMinor + this.serviceFeeMinor,
-        currency: offer.currency,
-      },
-      checkedAt: new Date().toISOString(),
+    return { offer, pricing: this.quote(offer), checkedAt: new Date().toISOString(),
     };
+  }
+
+  /** Total en pesos que se cobra con Wompi (TE-25). */
+  quote(offer: { totalAmountMinor: number; currency: string }) {
+    try {
+      return quoteInCop({ amountMinor: offer.totalAmountMinor, currency: offer.currency }, this.quoteConfig);
+    } catch (error) {
+      if (error instanceof UnsupportedCurrencyError) {
+        this.logger.error(error.message);
+        throw new ServiceUnavailableException('No podemos cotizar esta oferta en pesos en este momento.');
+      }
+      throw error;
+    }
   }
 
   private async searchProvider(query: FlightSearchRequest) {

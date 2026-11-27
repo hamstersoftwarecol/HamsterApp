@@ -41,6 +41,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="vuelos" />
         <Stack.Screen name="checkout" />
+        <Stack.Screen name="confirmacion" options={{ gestureEnabled: false }} />
       </Stack>
     </ThemeProvider>
   )
